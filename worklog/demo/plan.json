@@ -1,0 +1,3 @@
+[
+  { "label": "AC1-A 求和函数正确", "cmd": "node worklog/demo/sum.test.mjs" }
+]

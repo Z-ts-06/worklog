@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0ea5e9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+  <title>每天喝水</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <header class="head">
+      <h1>每天喝水</h1>
+      <p class="date" id="today"></p>
+    </header>
+
+    <section class="counter" aria-live="polite">
+      <div class="big"><span id="total">0</span><span class="unit">ml</span></div>
+      <div class="meta">
+        <span>目标 <span id="goal">2000</span>ml</span>
+        <span id="percent">0%</span>
+      </div>
+    </section>
+
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="今日饮水进度">
+      <div class="bar-fill" id="bar-fill"></div>
+    </div>
+    <p class="remain" id="remain">还差 2000ml</p>
+
+    <section class="quick" aria-label="快捷记录">
+      <button type="button" class="chip" data-ml="200">+200ml</button>
+      <button type="button" class="chip" data-ml="250">+250ml</button>
+      <button type="button" class="chip" data-ml="500">+500ml</button>
+    </section>
+
+    <form id="form" class="input-row" autocomplete="off">
+      <label class="sr-only" for="input">自定义水量（毫升）</label>
+      <input id="input" name="ml" type="number" inputmode="numeric" min="1" max="5000" step="1" placeholder="其他水量，比如 350">
+      <button type="submit" class="add">记一笔</button>
+    </form>
+    <p class="error" id="error" role="alert" hidden></p>
+
+    <section class="records">
+      <h2>今天</h2>
+      <ul id="list"></ul>
+    </section>
+
+    <footer class="foot">
+      <p>数据只存在这台设备的浏览器里，不联网、不需要登录。</p>
+    </footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

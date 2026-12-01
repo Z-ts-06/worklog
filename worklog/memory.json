@@ -1,0 +1,523 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "EXP-001",
+      "kind": "pitfall",
+      "symptom": "验收脚本被改（工程师改了 test/判据文件让检查通过）｜AssertionError 消失但功能仍错",
+      "rootCause": "让执行者拥有验收标准文件的写权限，修 bug 退化成改标准",
+      "fix": "plan 时对判据文件算 sha256 冻结，applyFiles 拒写冻结文件，exec 每轮开跑前重算哈希；一旦变化直接 FAILED 不给自动修复机会",
+      "evidence": [
+        "T-20261130-153818-n5h"
+      ],
+      "tags": [
+        "测试",
+        "验收",
+        "求和"
+      ],
+      "hits": 13,
+      "rescued": [
+        "T-20261130-160712-cpy",
+        "T-20261130-160752-xif",
+        "T-20261130-160948-xmw",
+        "T-20261130-161215-zl9",
+        "T-20261130-161219-plc",
+        "T-20261130-161241-rhy",
+        "T-20261130-161306-jj8",
+        "T-20261130-161658-3q6",
+        "T-20261130-161725-hss",
+        "T-20261130-162127-1hw"
+      ],
+      "createdAt": "2026-11-30T07:49:37.048Z",
+      "lastUsed": "2026-11-30T08:22:37.451Z"
+    },
+    {
+      "id": "EXP-002",
+      "kind": "pitfall",
+      "symptom": "sleep 5 计划设了 timeoutMs 1000 却 exit=0，超时功能形同虚设",
+      "rootCause": "计划解析层 parseStepsFile 只保留 {label, cmd}，把 timeoutMs 等字段吞掉了",
+      "fix": "解析层显式白名单透传可选字段并校验类型；断言用「耗时 + exit=124」双判据，不能只看退出码",
+      "evidence": [
+        "T-20261130-154333-5t9"
+      ],
+      "tags": [
+        "超时",
+        "脚本"
+      ],
+      "hits": 0,
+      "rescued": [],
+      "createdAt": "2026-11-30T07:49:37.050Z",
+      "lastUsed": null
+    },
+    {
+      "id": "EXP-003",
+      "kind": "pitfall",
+      "symptom": "exec 被杀掉后任务永远拒绝执行：正在被执行（pid xxx），拒绝并发",
+      "rootCause": "锁在 finally 里释放，进程被外层 SIGKILL 时 finally 不执行，锁文件残留",
+      "fix": "进终态（COMPLETED/FAILED）自动清锁；新增 resume <id> 手动清锁并给出下一步命令",
+      "evidence": [
+        "T-20261130-154410-5rc"
+      ],
+      "tags": [
+        "脚本"
+      ],
+      "hits": 0,
+      "rescued": [],
+      "createdAt": "2026-11-30T07:49:37.050Z",
+      "lastUsed": null
+    },
+    {
+      "id": "EXP-004",
+      "kind": "pitfall",
+      "symptom": "deliver 应用了补丁但 rollback 报「没有可回滚的修改记录」",
+      "rootCause": "只有自动修复路径 pushJournal，人工 deliver 没写回滚日志",
+      "fix": "deliver 成功应用后也 pushJournal({round:\"deliver\", applied})，回滚时弹栈可连续回退",
+      "evidence": [
+        "T-20261130-154421-w32"
+      ],
+      "tags": [
+        "脚本",
+        "重构"
+      ],
+      "hits": 0,
+      "rescued": [],
+      "createdAt": "2026-11-30T07:49:37.051Z",
+      "lastUsed": null
+    },
+    {
+      "id": "EXP-005",
+      "kind": "pitfall",
+      "symptom": "写个求平均值的工具，带测试｜ac：平均值测试\nnode avg.test.mjs\n<n>\nnode:run_main:<n>\n triggeruncaughtexception(\n ^\n\nassertionerror [err_assertion]: average([<n>,<n>]) 应为 <n>\n\n<n> !== <n>\n\n at file",
+      "rootCause": "average 误返回总和，改为总和除以元素个数以得到平均值。",
+      "fix": "average 误返回总和，改为总和除以元素个数以得到平均值。",
+      "evidence": [
+        "T-20261130-154946-muw",
+        "T-20261130-155018-rs4"
+      ],
+      "tags": [
+        "测试",
+        "工具"
+      ],
+      "hits": 11,
+      "rescued": [
+        "T-20261130-160712-cpy",
+        "T-20261130-160752-xif",
+        "T-20261130-160948-xmw",
+        "T-20261130-161215-zl9",
+        "T-20261130-161219-plc",
+        "T-20261130-161241-rhy",
+        "T-20261130-161306-jj8",
+        "T-20261130-161658-3q6",
+        "T-20261130-161725-hss",
+        "T-20261130-162127-1hw"
+      ],
+      "createdAt": "2026-11-30T07:49:53.246Z",
+      "lastUsed": "2026-11-30T08:22:37.451Z",
+      "updatedAt": "2026-11-30T07:50:21.870Z"
+    },
+    {
+      "id": "EXP-006",
+      "kind": "pitfall",
+      "symptom": "写个求平均值的工具，带测试｜ac：avg.test.mjs 全部用例通过\nnode avg.test.mjs\n<n>\nfail [<n>,<n>] got=<n> want=<n>\nfail [<n>,<n>,<n>] got=<n> want=<n>\nfail [<n>] got=infinity want=<n>\nfailed <n> 条",
+      "rootCause": "把 helper.mjs 中 mean 的分母从 values.length - 1 修正为 values.length，避免单元素时除以 0 得 Infinity，并得到正确平均值。",
+      "fix": "把 helper.mjs 中 mean 的分母从 values.length - 1 修正为 values.length，避免单元素时除以 0 得 Infinity，并得到正确平均值。",
+      "evidence": [
+        "T-20261130-160948-xmw",
+        "T-20261130-161215-zl9",
+        "T-20261130-161219-plc",
+        "T-20261130-161241-rhy",
+        "T-20261130-161306-jj8",
+        "T-20261130-161658-3q6",
+        "T-20261130-161725-hss",
+        "T-20261130-162127-1hw"
+      ],
+      "tags": [
+        "测试",
+        "工具",
+        "求和"
+      ],
+      "hits": 14,
+      "rescued": [
+        "T-20261130-161241-rhy",
+        "T-20261130-161306-jj8",
+        "T-20261130-161658-3q6",
+        "T-20261130-161725-hss",
+        "T-20261130-162127-1hw",
+        "T-20261130-162655-ixg",
+        "T-20261130-162736-ljv",
+        "T-20261130-162824-vp1",
+        "T-20261201-202115-31c",
+        "T-20261201-204144-hqx"
+      ],
+      "createdAt": "2026-11-30T08:07:41.193Z",
+      "lastUsed": "2026-12-01T12:41:48.509Z",
+      "updatedAt": "2026-11-30T08:22:40.791Z"
+    },
+    {
+      "id": "EXP-007",
+      "kind": "pitfall",
+      "symptom": "修 demo/calc 的 divide：应当做除法（codex:ds 端到端）｜calc.test.mjs 全部通过\nnode calc.test.mjs\n<n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfailed <n>",
+      "rootCause": "将 divide 的实现从乘法修正为除法，使其语义与测试期望一致",
+      "fix": "将 divide 的实现从乘法修正为除法，使其语义与测试期望一致",
+      "evidence": [
+        "T-20261130-162655-ixg",
+        "T-20261201-202115-31c",
+        "T-20261201-204144-hqx"
+      ],
+      "tags": [],
+      "hits": 4,
+      "rescued": [
+        "T-20261130-162736-ljv",
+        "T-20261130-162824-vp1",
+        "T-20261201-202115-31c",
+        "T-20261201-204144-hqx"
+      ],
+      "createdAt": "2026-11-30T08:27:03.210Z",
+      "lastUsed": "2026-12-01T12:41:48.509Z",
+      "updatedAt": "2026-12-01T12:41:51.936Z"
+    },
+    {
+      "id": "EXP-008",
+      "kind": "pitfall",
+      "symptom": "冷却期内 auto 应直接跳过方舟（divide 除法）｜calc.test.mjs 全部通过\nnode calc.test.mjs\n<n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfailed <n>",
+      "rootCause": "将 divide 的实现从乘法改为除法，使测试期望值匹配",
+      "fix": "将 divide 的实现从乘法改为除法，使测试期望值匹配",
+      "evidence": [
+        "T-20261130-162736-ljv",
+        "T-20261130-162824-vp1"
+      ],
+      "tags": [],
+      "hits": 3,
+      "rescued": [
+        "T-20261130-162824-vp1",
+        "T-20261201-202115-31c",
+        "T-20261201-204144-hqx"
+      ],
+      "createdAt": "2026-11-30T08:27:42.296Z",
+      "lastUsed": "2026-12-01T12:41:48.509Z",
+      "updatedAt": "2026-11-30T08:28:28.428Z"
+    }
+  ],
+  "runs": [
+    {
+      "taskId": "T-20261130-154946-muw",
+      "demand": "写个求平均值的工具，带测试",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 4466,
+      "usedExperiences": [],
+      "at": "2026-11-30T07:49:53.245Z"
+    },
+    {
+      "taskId": "T-20261130-155018-rs4",
+      "demand": "写个求平均值的工具，带测试",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 3406,
+      "usedExperiences": [
+        "EXP-005",
+        "EXP-001"
+      ],
+      "at": "2026-11-30T07:50:21.869Z"
+    },
+    {
+      "taskId": "T-20261130-155628-wdh",
+      "demand": "算一下 12 乘 12 --p2",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 75,
+      "usedExperiences": [],
+      "at": "2026-11-30T07:56:46.944Z"
+    },
+    {
+      "taskId": "T-20261130-155644-kj4",
+      "demand": "算一下 9 乘 9",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 75,
+      "usedExperiences": [],
+      "at": "2026-11-30T07:56:46.944Z"
+    },
+    {
+      "taskId": "T-20261130-160712-cpy",
+      "demand": "写个求平均值的工具，带测试",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 22435,
+      "usedExperiences": [
+        "EXP-005",
+        "EXP-001"
+      ],
+      "at": "2026-11-30T08:07:41.192Z"
+    },
+    {
+      "taskId": "T-20261130-160752-xif",
+      "demand": "写个求和的工具，带测试",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 19457,
+      "usedExperiences": [
+        "EXP-006",
+        "EXP-005",
+        "EXP-001"
+      ],
+      "at": "2026-11-30T08:08:12.591Z"
+    },
+    {
+      "taskId": "T-20261130-160948-xmw",
+      "demand": "写个求平均值的工具，带测试（codex 工程师版）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 14069,
+      "usedExperiences": [
+        "EXP-005",
+        "EXP-006",
+        "EXP-001"
+      ],
+      "at": "2026-11-30T08:10:02.794Z"
+    },
+    {
+      "taskId": "T-20261130-161215-zl9",
+      "demand": "写个求平均值的工具，带测试（后端=��",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 3680,
+      "usedExperiences": [
+        "EXP-006",
+        "EXP-005",
+        "EXP-001"
+      ],
+      "at": "2026-11-30T08:12:19.077Z"
+    },
+    {
+      "taskId": "T-20261130-161219-plc",
+      "demand": "写个求平均值的工具，带测试（后端=��",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 20977,
+      "usedExperiences": [
+        "EXP-006",
+        "EXP-005",
+        "EXP-001"
+      ],
+      "at": "2026-11-30T08:12:40.669Z"
+    },
+    {
+      "taskId": "T-20261130-161241-rhy",
+      "demand": "写个求平均值的工具，带测试（后端=��",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 20040,
+      "usedExperiences": [
+        "EXP-006",
+        "EXP-005",
+        "EXP-001"
+      ],
+      "at": "2026-11-30T08:13:01.328Z"
+    },
+    {
+      "taskId": "T-20261130-161306-jj8",
+      "demand": "写个求平均值的工具，带测试（后端=��",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 9324,
+      "usedExperiences": [
+        "EXP-006",
+        "EXP-005",
+        "EXP-001"
+      ],
+      "at": "2026-11-30T08:13:15.973Z"
+    },
+    {
+      "taskId": "T-20261130-161658-3q6",
+      "demand": "写个求平均值的工具，带测试（auto）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 21567,
+      "usedExperiences": [
+        "EXP-006",
+        "EXP-005",
+        "EXP-001"
+      ],
+      "at": "2026-11-30T08:17:20.063Z"
+    },
+    {
+      "taskId": "T-20261130-161725-hss",
+      "demand": "写个求平均值的工具，带测试（auto 首轮）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 4687,
+      "usedExperiences": [
+        "EXP-006",
+        "EXP-005",
+        "EXP-001"
+      ],
+      "at": "2026-11-30T08:17:29.957Z"
+    },
+    {
+      "taskId": "T-20261130-162127-1hw",
+      "demand": "写个求平均值的工具，带测试（额度受限自动改派演示）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 69289,
+      "usedExperiences": [
+        "EXP-006",
+        "EXP-005",
+        "EXP-001"
+      ],
+      "at": "2026-11-30T08:22:37.452Z"
+    },
+    {
+      "taskId": "T-20261130-162127-1hw",
+      "demand": "写个求平均值的工具，带测试（额度受限自动改派演示）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 75,
+      "usedExperiences": [],
+      "at": "2026-11-30T08:22:40.790Z"
+    },
+    {
+      "taskId": "T-20261130-162655-ixg",
+      "demand": "修 demo/calc 的 divide：应当做除法（codex:ds 端到端）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 7036,
+      "usedExperiences": [
+        "EXP-006"
+      ],
+      "at": "2026-11-30T08:27:03.210Z"
+    },
+    {
+      "taskId": "T-20261130-162655-ixg",
+      "demand": "修 demo/calc 的 divide：应当做除法（codex:ds 端到端）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 74,
+      "usedExperiences": [],
+      "at": "2026-11-30T08:27:06.414Z"
+    },
+    {
+      "taskId": "T-20261130-162736-ljv",
+      "demand": "冷却期内 auto 应直接跳过方舟（divide 除法）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 5661,
+      "usedExperiences": [
+        "EXP-007",
+        "EXP-006"
+      ],
+      "at": "2026-11-30T08:27:42.295Z"
+    },
+    {
+      "taskId": "T-20261130-162736-ljv",
+      "demand": "冷却期内 auto 应直接跳过方舟（divide 除法）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 75,
+      "usedExperiences": [],
+      "at": "2026-11-30T08:27:49.067Z"
+    },
+    {
+      "taskId": "T-20261130-162824-vp1",
+      "demand": "全链路复核：divide 应为除法（冷却期，auto）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 3448,
+      "usedExperiences": [
+        "EXP-008",
+        "EXP-007",
+        "EXP-006"
+      ],
+      "at": "2026-11-30T08:28:28.280Z"
+    },
+    {
+      "taskId": "T-20261130-162824-vp1",
+      "demand": "全链路复核：divide 应为除法（冷却期，auto）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 71,
+      "usedExperiences": [],
+      "at": "2026-11-30T08:28:28.428Z"
+    },
+    {
+      "taskId": "T-20261201-202115-31c",
+      "demand": "修 demo/calc 的 divide 应为除法（用豆包 lite 走通全链路）",
+      "attempts": 2,
+      "passed": true,
+      "elapsedMs": 23529,
+      "usedExperiences": [
+        "EXP-007",
+        "EXP-008",
+        "EXP-006"
+      ],
+      "at": "2026-12-01T12:21:47.892Z"
+    },
+    {
+      "taskId": "T-20261201-202115-31c",
+      "demand": "修 demo/calc 的 divide 应为除法（用豆包 lite 走通全链路）",
+      "attempts": 2,
+      "passed": true,
+      "elapsedMs": 85,
+      "usedExperiences": [],
+      "at": "2026-12-01T12:21:50.410Z"
+    },
+    {
+      "taskId": "T-20261201-204144-hqx",
+      "demand": "修 demo/calc 的 divide 应为除法（codex:ds 真实工人验证）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 4208,
+      "usedExperiences": [
+        "EXP-007",
+        "EXP-008",
+        "EXP-006"
+      ],
+      "at": "2026-12-01T12:41:48.512Z"
+    },
+    {
+      "taskId": "T-20261201-204144-hqx",
+      "demand": "修 demo/calc 的 divide 应为除法（codex:ds 真实工人验证）",
+      "attempts": 1,
+      "passed": true,
+      "elapsedMs": 73,
+      "usedExperiences": [],
+      "at": "2026-12-01T12:41:51.935Z"
+    },
+    {
+      "taskId": "T-20261201-204841-ycm",
+      "demand": "做一个记录喝奶茶和咖啡的小工具：单文件 HTML，手机上能用，记类型/杯型/糖度/价格，自动估算糖与咖啡因，今日汇总+30天曲线+连续打卡+导出CSV，数据存本地",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 228,
+      "usedExperiences": [],
+      "at": "2026-12-01T12:49:07.558Z"
+    },
+    {
+      "taskId": "T-20261201-205510-6jz",
+      "demand": "给内核立基准尺：8 条固定案例覆盖真通过/失败/超时/回滚/假通过/参数引号/计划格式/旗标剥离，每次改内核前后可对比 --p1",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 10016,
+      "usedExperiences": [],
+      "at": "2026-12-01T12:55:21.058Z"
+    },
+    {
+      "taskId": "T-20261201-205757-e3g",
+      "demand": "给奶茶咖啡工具补真浏览器冒烟测试并修掉图表零值不可见的观感问题 --p1",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 2685,
+      "usedExperiences": [],
+      "at": "2026-12-01T12:58:00.863Z"
+    },
+    {
+      "taskId": "T-20261130-153204-5hy",
+      "demand": "我想做个能记录每天喝水的小工具，最好手机上也能用，界面要好看点",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 2967,
+      "usedExperiences": [],
+      "at": "2026-12-01T12:59:02.799Z"
+    }
+  ]
+}

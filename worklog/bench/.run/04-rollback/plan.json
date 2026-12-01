@@ -1,0 +1,6 @@
+[
+  {
+    "label": "跑一下 runner",
+    "cmd": "node app/runner.mjs"
+  }
+]

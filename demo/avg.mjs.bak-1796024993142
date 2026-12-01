@@ -1,0 +1,7 @@
+// 求平均值的工具（故意留 bug：除以 length-1）
+export function average(numbers) {
+  if (!Array.isArray(numbers) || numbers.length === 0) throw new Error('需要非空数组')
+  let total = 0
+  for (const n of numbers) total += n
+  return total / (numbers.length - 1)
+}

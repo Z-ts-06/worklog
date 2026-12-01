@@ -1,0 +1,3 @@
+[
+  { "label": "AC1 测试脚本全部断言通过", "cmd": "node demo/sum.test.mjs" }
+]

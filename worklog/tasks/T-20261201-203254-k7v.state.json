@@ -1,0 +1,17 @@
+{
+  "attempts": 3,
+  "signatures": [
+    "calc.test.mjs 全部通过\nnode calc.test.mjs\n<n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfailed <n>",
+    "calc.test.mjs 全部通过\nnode calc.test.mjs\n<n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfailed <n>",
+    "calc.test.mjs 全部通过\nnode calc.test.mjs\n<n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfail divide(<n>, <n>) 期望 <n> 实际 <n>\nfailed <n>"
+  ],
+  "history": [],
+  "frozen": {
+    "demo/calc/calc.test.mjs": "de6de75bd59f48b489c704c75255117fd5544b360bb2f135b6f9add62a70eec9"
+  },
+  "advice": [
+    "EXP-007",
+    "EXP-008",
+    "EXP-006"
+  ]
+}

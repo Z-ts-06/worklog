@@ -1,0 +1,19 @@
+{
+  "attempts": 0,
+  "signatures": [],
+  "history": [],
+  "journal": [
+    {
+      "at": "2026-11-30 15:44:36",
+      "round": "deliver",
+      "applied": [
+        {
+          "path": "demo/sum.mjs",
+          "bytes": 232,
+          "backup": "demo/sum.mjs.bak-1796024676520",
+          "created": false
+        }
+      ]
+    }
+  ]
+}

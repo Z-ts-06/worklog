@@ -1,0 +1,14 @@
+{
+  "attempts": 0,
+  "signatures": [],
+  "history": [],
+  "approved": {
+    "at": "2026-12-01 20:49:02",
+    "note": "用户要求原话：搞个记录我喝奶茶咖啡的小工具；默认值由主控设定"
+  },
+  "frozen": {
+    "test/drinks-logic.test.mjs": "17ed483da9e6da9ae43ead688911b8f77b9653e27a06b118a47d36abbcfdc89e",
+    "test/drinks-ui.test.mjs": "81b86987ac04fa6dc3aa3203fa479d1d14b34693b76006cadd37b58dcfa6f523",
+    "src/drinks/index.html": "bbe111368d84e9452516fa0fbeae5bb4708e5c769dbf8ebbc50bf508b894fa58"
+  }
+}

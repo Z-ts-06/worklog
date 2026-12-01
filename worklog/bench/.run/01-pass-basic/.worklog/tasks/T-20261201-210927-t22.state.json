@@ -1,0 +1,8 @@
+{
+  "attempts": 0,
+  "signatures": [],
+  "history": [],
+  "frozen": {
+    "app/avg.test.mjs": "d12e06ddd700cb2f68d0312bf5be8af16171a9181d718df76609ea4d0def1bbd"
+  }
+}

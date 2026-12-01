@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "entries": [],
+  "runs": [
+    {
+      "taskId": "T-20261201-210930-b8p",
+      "demand": "写个工具验证补丁应用与回滚",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 73,
+      "usedExperiences": [],
+      "at": "2026-12-01T13:09:30.929Z"
+    }
+  ]
+}

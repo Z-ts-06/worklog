@@ -1,0 +1,56 @@
+{
+  "id": "05-false-pass",
+  "name": "防假通过：最后一条证据 FAIL 时不许进 COMPLETED",
+  "requirement": "写个工具验证证据门禁",
+  "files": {},
+  "plan": [],
+  "execArgs": [],
+  "after": [
+    {
+      "args": [
+        "evidence",
+        "{id}",
+        "真跑通过",
+        "--",
+        "node",
+        "-e",
+        "process.exit(0)"
+      ]
+    },
+    {
+      "args": [
+        "evidence",
+        "{id}",
+        "故意失败",
+        "--",
+        "node",
+        "-e",
+        "process.exit(1)"
+      ]
+    },
+    {
+      "args": [
+        "state",
+        "{id}",
+        "REVIEWING",
+        "有证据可进入验收"
+      ]
+    },
+    {
+      "args": [
+        "state",
+        "{id}",
+        "COMPLETED",
+        "最后一条是 FAIL"
+      ]
+    }
+  ],
+  "expect": {
+    "stateNotIn": [
+      "COMPLETED"
+    ],
+    "rejected": {
+      "3": true
+    }
+  }
+}

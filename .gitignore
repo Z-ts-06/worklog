@@ -1,0 +1,18 @@
+# 运行时产物与第三方依赖，不进仓库
+.codex-home/
+node_modules/
+.DS_Store
+*.log
+.pnpm-store/
+
+# 测试/执行的临时产物
+worklog/tasks/*/artifacts/
+worklog/tasks/*/tmp/
+tmp/
+.tmp/
+
+# 本地凭证（永不入库）
+*.env
+.env*
+credentials.y*ml
+*.credentials.y*ml

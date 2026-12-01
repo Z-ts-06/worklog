@@ -1,0 +1,5 @@
+// 求平均分（故意写错：分母多了 1）
+export function average(numbers) {
+  const total = numbers.reduce((a, b) => a + b, 0)
+  return total / (numbers.length - 1)
+}

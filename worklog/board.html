@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>多 Agent 工作看板</title>
+<style>
+  :root { color-scheme: light dark }
+  body { font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; margin: 32px auto; max-width: 1080px; padding: 0 20px; }
+  h1 { font-size: 24px; margin: 0 0 4px } h2 { font-size: 18px; margin: 32px 0 8px }
+  .sub { color: #6b7280; font-size: 13px; margin-bottom: 24px }
+  .cards { display: flex; gap: 12px; flex-wrap: wrap }
+  .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 16px; min-width: 120px }
+  .card b { display: block; font-size: 22px }
+  .card span { color: #6b7280; font-size: 12px }
+  table { width: 100%; border-collapse: collapse; font-size: 13px }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #eee; vertical-align: top }
+  th { color: #6b7280; font-weight: 600; font-size: 12px }
+  .tag { color: #fff; padding: 2px 8px; border-radius: 999px; font-size: 11px; white-space: nowrap }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: #374151 }
+  .num { text-align: right; font-variant-numeric: tabular-nums }
+  .muted { color: #9ca3af }
+  @media (prefers-color-scheme: dark) {
+    body { background: #0b0f14; color: #e5e7eb }
+    .card, table { border-color: #1f2937 } th, td { border-color: #1f2937 }
+    .mono { color: #9ca3af }
+  }
+</style></head><body>
+<h1>多 Agent 工作看板</h1>
+<div class="sub">生成时间 2026/12/1 21:00:42　｜　任务 47 条　｜　经验 8 条　｜　模型调用 24 次、107,243 tokens</div>
+
+<div class="cards">
+  <div class="card"><b>27</b><span>已完成</span></div>
+  <div class="card"><b>0</b><span>执行中</span></div>
+  <div class="card"><b>16</b><span>失败</span></div>
+  <div class="card"><b>4</b><span>等你确认</span></div>
+  <div class="card"><b>107,243</b><span>tokens 累计</span></div>
+  <div class="card"><b>未定价</b><span>设置 COST_PRICE_IN/OUT 显示金额</span></div>
+</div>
+
+<h2>任务台账</h2>
+<table><thead><tr><th>状态</th><th>任务号</th><th>需求</th><th>优先级</th><th>模式</th><th>风险</th><th class="num">证据 过/败</th><th class="num">计划步数</th></tr></thead>
+<tbody><tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-153204-5hy</td>
+        <td>我想做个能记录每天喝水的小工具，最好手机上也能用，界面要好看点</td>
+        <td>P2</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">5<span class="muted">/0</span></td>
+        <td class="num">3</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-153204-cj4</td>
+        <td>算一下 128 乘 37</td>
+        <td>P2</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">2<span class="muted">/0</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#b45309">WAITING_APPROVAL</span></td>
+        <td class="mono">T-20261130-153204-lzh</td>
+        <td>帮我把桌面那个文件删了</td>
+        <td>P2</td>
+        <td>full</td>
+        <td>high</td>
+        <td class="num">0<span class="muted">/1</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-153702-ujn</td>
+        <td>写个求和工具：sum 函数求数组总和，average 函数求平均值，配一个测试脚本验证</td>
+        <td>P2</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/0</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-153711-zdg</td>
+        <td>写个求和工具：sum 函数求数组总和，average 函数求平均值，再配一个测试脚本验证</td>
+        <td>P2</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">2<span class="muted">/4</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-153818-n5h</td>
+        <td>写个求和工具：sum 函数求数组总和，average 函数求平均值，再配一个测试脚本验证</td>
+        <td>P2</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">4<span class="muted">/2</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-153916-hia</td>
+        <td>写个求和工具：sum 函数求数组总和，average 函数求平均值，再配一个测试脚本验证</td>
+        <td>P2</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-154005-b3i</td>
+        <td>写个求和工具：sum 函数求数组总和，average 函数求平均值，配一个测试脚本验证</td>
+        <td>P2</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-154324-qsy</td>
+        <td>清理一下旧的缓存目录</td>
+        <td>P2</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">2<span class="muted">/0</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-154327-60w</td>
+        <td>装个全局工具</td>
+        <td>P2</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/1</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-154333-5t9</td>
+        <td>跑个慢任务试试超时</td>
+        <td>P2</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">2<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-154410-5rc</td>
+        <td>测试并发锁</td>
+        <td>P2</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">2<span class="muted">/0</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-154421-w32</td>
+        <td>测试回滚</td>
+        <td>P2</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">9<span class="muted">/2</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-154946-muw</td>
+        <td>写个求平均值的工具，带测试</td>
+        <td>P2</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-155018-rs4</td>
+        <td>写个求平均值的工具，带测试</td>
+        <td>P2</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-155628-p47</td>
+        <td>算一下 7 加 8</td>
+        <td>P2</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">2<span class="muted">/0</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-155628-wdh</td>
+        <td>算一下 12 乘 12</td>
+        <td>P2</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">2<span class="muted">/0</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-155644-kj4</td>
+        <td>算一下 9 乘 9</td>
+        <td>P0</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">2<span class="muted">/0</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#b45309">WAITING_APPROVAL</span></td>
+        <td class="mono">T-20261130-155651-m4n</td>
+        <td>写个记账小工具，能记收支和看月度汇总</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/0</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#b45309">WAITING_APPROVAL</span></td>
+        <td class="mono">T-20261130-155723-1f6</td>
+        <td>写个记录每天喝水的小工具，手机上也能用</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/0</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#b45309">WAITING_APPROVAL</span></td>
+        <td class="mono">T-20261130-155723-63j</td>
+        <td>写个记录每天步数的小工具，手机上也能用</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/0</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-160708-pss</td>
+        <td>写个求平均值的工具，带测试</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/0</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-160712-cpy</td>
+        <td>写个求平均值的工具，带测试</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-160752-xif</td>
+        <td>写个求和的工具，带测试</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-160948-xmw</td>
+        <td>写个求平均值的工具，带测试（codex 工程师版）</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-161215-zl9</td>
+        <td>写个求平均值的工具，带测试（后端=��</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-161219-plc</td>
+        <td>写个求平均值的工具，带测试（后端=��</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-161241-rhy</td>
+        <td>写个求平均值的工具，带测试（后端=��</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-161306-jj8</td>
+        <td>写个求平均值的工具，带测试（后端=��</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-161654-9zi</td>
+        <td>写个求平均值的工具，带测试</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/0</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-161658-3q6</td>
+        <td>写个求平均值的工具，带测试（auto）</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-161725-hss</td>
+        <td>写个求平均值的工具，带测试（auto 首轮）</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-161736-mrd</td>
+        <td>写个求平均值的工具，带测试（多层模块，考察升级）</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/2</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-161925-8hu</td>
+        <td>写个求平均值的工具，带测试（带文件现状的 auto 首轮）</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/2</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-162127-1hw</td>
+        <td>写个求平均值的工具，带测试（额度受限自动改派演示）</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">4<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-162608-19q</td>
+        <td>修 /tmp/cx 的 divide：应做除法（codex:ds 端到端）</td>
+        <td>P0</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/5</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-162655-ixg</td>
+        <td>修 demo/calc 的 divide：应当做除法（codex:ds 端到端）</td>
+        <td>P0</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">4<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-162736-ljv</td>
+        <td>冷却期内 auto 应直接跳过方舟（divide 除法）</td>
+        <td>P0</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">4<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261130-162824-vp1</td>
+        <td>全链路复核：divide 应为除法（冷却期，auto）</td>
+        <td>P0</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">4<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261130-202922-oh1</td>
+        <td>做一个记录每天喝水的小工具，手机上也能用</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/0</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261201-202115-31c</td>
+        <td>修 demo/calc 的 divide 应为除法（用豆包 lite 走通全链路）</td>
+        <td>P0</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">4<span class="muted">/2</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261201-202221-alu</td>
+        <td>冒烟：用豆包 lite 算一下 128 乘 37</td>
+        <td>P2</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">2<span class="muted">/0</span></td>
+        <td class="num">0</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#dc2626">FAILED</span></td>
+        <td class="mono">T-20261201-203254-k7v</td>
+        <td>修 demo/calc 的 divide 应为除法（codex+DeepSeek 工人）</td>
+        <td>P0</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">1<span class="muted">/3</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261201-204144-hqx</td>
+        <td>修 demo/calc 的 divide 应为除法（codex:ds 真实工人验证）</td>
+        <td>P0</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">4<span class="muted">/1</span></td>
+        <td class="num">1</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261201-204841-ycm</td>
+        <td>做一个记录喝奶茶和咖啡的小工具：单文件 HTML，手机上能用，记类型/杯型/糖度/价格，自动估算糖与咖啡因，今日汇总+30天曲线+连续打卡+导出CSV，数据存本地</td>
+        <td>P1</td>
+        <td>full</td>
+        <td>low</td>
+        <td class="num">4<span class="muted">/0</span></td>
+        <td class="num">3</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261201-205510-6jz</td>
+        <td>给内核立基准尺：8 条固定案例覆盖真通过/失败/超时/回滚/假通过/参数引号/计划格式/旗标剥离，每次改内核前后可对比 --p1</td>
+        <td>P0</td>
+        <td>lite</td>
+        <td>high</td>
+        <td class="num">3<span class="muted">/1</span></td>
+        <td class="num">3</td>
+      </tr>
+<tr>
+        <td><span class="tag" style="background:#059669">COMPLETED</span></td>
+        <td class="mono">T-20261201-205757-e3g</td>
+        <td>给奶茶咖啡工具补真浏览器冒烟测试并修掉图表零值不可见的观感问题 --p1</td>
+        <td>P2</td>
+        <td>direct</td>
+        <td>low</td>
+        <td class="num">6<span class="muted">/2</span></td>
+        <td class="num">3</td>
+      </tr></tbody></table>
+
+<h2>经验库（8 条）</h2>
+<table><thead><tr><th>编号</th><th>症状</th><th>对策</th><th class="num">用上</th></tr></thead>
+<tbody><tr><td class="mono">EXP-001</td><td>验收脚本被改（工程师改了 test/判据文件让检查通过）｜AssertionError 消失但功能仍错</td><td>plan 时对判据文件算 sha256 冻结，applyFiles 拒写冻结文件，exec 每轮开跑前重算哈希；一旦变化直接 FAILED 不给自动修复机会</td><td class="num">13</td></tr>
+<tr><td class="mono">EXP-002</td><td>sleep 5 计划设了 timeoutMs 1000 却 exit=0，超时功能形同虚设</td><td>解析层显式白名单透传可选字段并校验类型；断言用「耗时 + exit=124」双判据，不能只看退出码</td><td class="num">0</td></tr>
+<tr><td class="mono">EXP-003</td><td>exec 被杀掉后任务永远拒绝执行：正在被执行（pid xxx），拒绝并发</td><td>进终态（COMPLETED/FAILED）自动清锁；新增 resume &lt;id&gt; 手动清锁并给出下一步命令</td><td class="num">0</td></tr>
+<tr><td class="mono">EXP-004</td><td>deliver 应用了补丁但 rollback 报「没有可回滚的修改记录」</td><td>deliver 成功应用后也 pushJournal({round:"deliver", applied})，回滚时弹栈可连续回退</td><td class="num">0</td></tr>
+<tr><td class="mono">EXP-005</td><td>写个求平均值的工具，带测试｜ac：平均值测试
+node avg.test.mjs
+&lt;n&gt;
+node:run_main:&lt;n&gt;
+ triggeruncaughtexception(
+ ^
+
+assertionerror [err_assertion]: average([&lt;n&gt;,&lt;n&gt;]) 应为 &lt;n&gt;
+
+&lt;n&gt; !== &lt;n&gt;
+
+ at file</td><td>average 误返回总和，改为总和除以元素个数以得到平均值。</td><td class="num">11</td></tr>
+<tr><td class="mono">EXP-006</td><td>写个求平均值的工具，带测试｜ac：avg.test.mjs 全部用例通过
+node avg.test.mjs
+&lt;n&gt;
+fail [&lt;n&gt;,&lt;n&gt;] got=&lt;n&gt; want=&lt;n&gt;
+fail [&lt;n&gt;,&lt;n&gt;,&lt;n&gt;] got=&lt;n&gt; want=&lt;n&gt;
+fail [&lt;n&gt;] got=infinity want=&lt;n&gt;
+failed &lt;n&gt; 条</td><td>把 helper.mjs 中 mean 的分母从 values.length - 1 修正为 values.length，避免单元素时除以 0 得 Infinity，并得到正确平均值。</td><td class="num">14</td></tr>
+<tr><td class="mono">EXP-007</td><td>修 demo/calc 的 divide：应当做除法（codex:ds 端到端）｜calc.test.mjs 全部通过
+node calc.test.mjs
+&lt;n&gt;
+fail divide(&lt;n&gt;, &lt;n&gt;) 期望 &lt;n&gt; 实际 &lt;n&gt;
+fail divide(&lt;n&gt;, &lt;n&gt;) 期望 &lt;n&gt; 实际 &lt;n&gt;
+fail divide(&lt;n&gt;, &lt;n&gt;) 期望 &lt;n&gt; 实际 &lt;n&gt;
+failed &lt;n&gt;</td><td>将 divide 的实现从乘法修正为除法，使其语义与测试期望一致</td><td class="num">4</td></tr>
+<tr><td class="mono">EXP-008</td><td>冷却期内 auto 应直接跳过方舟（divide 除法）｜calc.test.mjs 全部通过
+node calc.test.mjs
+&lt;n&gt;
+fail divide(&lt;n&gt;, &lt;n&gt;) 期望 &lt;n&gt; 实际 &lt;n&gt;
+fail divide(&lt;n&gt;, &lt;n&gt;) 期望 &lt;n&gt; 实际 &lt;n&gt;
+fail divide(&lt;n&gt;, &lt;n&gt;) 期望 &lt;n&gt; 实际 &lt;n&gt;
+failed &lt;n&gt;</td><td>将 divide 的实现从乘法改为除法，使测试期望值匹配</td><td class="num">3</td></tr></tbody></table>
+
+<h2>同类任务速度</h2>
+<table><thead><tr><th>任务</th><th class="num">次数</th><th class="num">轮数 首次→之后</th><th class="num">耗时 首次→之后</th><th>结论</th></tr></thead>
+<tbody><tr><td>写个求平均值的工具，带测试</td><td class="num">3</td><td class="num">1 → 1</td><td class="num">4466 → 12921 ms</td><td>—</td></tr>
+<tr><td>写个求平均值的工具，带测试（后端=��</td><td class="num">4</td><td class="num">1 → 1</td><td class="num">3680 → 16780 ms</td><td>—</td></tr>
+<tr><td>写个求平均值的工具，带测试（auto）</td><td class="num">2</td><td class="num">1 → 1</td><td class="num">21567 → 4687 ms</td><td>—</td></tr>
+<tr><td>写个求平均值的工具，带测试（额度受限自动改派演示）</td><td class="num">2</td><td class="num">1 → 1</td><td class="num">69289 → 75 ms</td><td>—</td></tr>
+<tr><td>修 demo/calc 的 divide：应当做除法（codex:ds 端到端）</td><td class="num">2</td><td class="num">1 → 1</td><td class="num">7036 → 74 ms</td><td>—</td></tr>
+<tr><td>冷却期内 auto 应直接跳过方舟（divide 除法）</td><td class="num">2</td><td class="num">1 → 1</td><td class="num">5661 → 75 ms</td><td>—</td></tr>
+<tr><td>全链路复核：divide 应为除法（冷却期，auto）</td><td class="num">2</td><td class="num">1 → 1</td><td class="num">3448 → 71 ms</td><td>—</td></tr>
+<tr><td>修 demo/calc 的 divide 应为除法（用豆包 lite 走通全链路</td><td class="num">2</td><td class="num">2 → 2</td><td class="num">23529 → 85 ms</td><td>—</td></tr>
+<tr><td>修 demo/calc 的 divide 应为除法（codex:ds 真实工人验</td><td class="num">2</td><td class="num">1 → 1</td><td class="num">4208 → 73 ms</td><td>—</td></tr></tbody></table>
+
+<h2>模型调用分布</h2>
+<table><thead><tr><th>角色</th><th class="num">调用</th><th class="num">输入 tokens</th><th class="num">输出 tokens</th><th class="num">思考 tokens</th><th class="num">平均耗时</th></tr></thead>
+<tbody><tr><td>engineer-codex</td><td class="num">13</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">13486 ms</td></tr><tr><td>analyst</td><td class="num">6</td><td class="num">4,217</td><td class="num">14,062</td><td class="num">9,068</td><td class="num">47641 ms</td></tr><tr><td>engineer</td><td class="num">5</td><td class="num">5,731</td><td class="num">2,033</td><td class="num">1,569</td><td class="num">7556 ms</td></tr></tbody></table>
+</body></html>

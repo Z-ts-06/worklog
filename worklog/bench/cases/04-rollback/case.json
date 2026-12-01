@@ -1,0 +1,46 @@
+{
+  "id": "04-rollback",
+  "name": "回滚：deliver 覆盖后可逐字节还原",
+  "requirement": "写个工具验证补丁应用与回滚",
+  "files": {
+    "app/runner.mjs": "import { v } from './x.mjs'\nexport const ok = v === 1\nif (!ok) process.exit(1)\n",
+    "app/x.mjs": "export const v = 1\n"
+  },
+  "plan": [
+    {
+      "label": "跑一下 runner",
+      "cmd": "node app/runner.mjs"
+    }
+  ],
+  "after": [
+    {
+      "files": {
+        "patch.json": "{\"note\": \"bench 覆盖\", \"files\": [{\"path\": \"app/x.mjs\", \"content\": \"export const v = 2\\n\"}]}"
+      },
+      "args": [
+        "deliver",
+        "{id}",
+        "--json",
+        "patch.json"
+      ]
+    },
+    {
+      "args": [
+        "rollback",
+        "{id}"
+      ]
+    }
+  ],
+  "expect": {
+    "state": "COMPLETED",
+    "fileSame": [
+      "app/x.mjs"
+    ],
+    "rejected": {
+      "0": false,
+      "1": false
+    }
+  },
+  "verify": true,
+  "complete": true
+}

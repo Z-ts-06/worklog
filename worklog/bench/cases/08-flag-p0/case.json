@@ -1,0 +1,21 @@
+{
+  "id": "08-flag-p0",
+  "name": "旗标剥离：--p0 不能混进需求正文，且优先级生效",
+  "requirement": "写个工具算一下 7 加 8",
+  "files": {},
+  "plan": [],
+  "expect": {
+    "stateNotIn": [
+      "COMPLETED"
+    ],
+    "textAbsent": [
+      "--p0"
+    ],
+    "textMatches": [
+      "\"优先级\":\"P0\""
+    ]
+  },
+  "newArgs": [
+    "--p0"
+  ]
+}

@@ -1,0 +1,6 @@
+[
+  {
+    "label": "跑平均值测试",
+    "cmd": "node app/avg.test.mjs"
+  }
+]

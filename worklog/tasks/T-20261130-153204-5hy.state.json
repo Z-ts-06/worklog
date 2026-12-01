@@ -1,0 +1,46 @@
+{
+  "attempts": 0,
+  "signatures": [],
+  "history": [],
+  "approved": {
+    "at": "2026-12-01 20:58:54",
+    "note": "7 个歧义由执行方拍板：不部署公网（本地/局域网即可）；纯静态 HTML+localStorage；默认目标 2000ml 带进度条；不做提醒；UI 只显示今天但按日期分桶存；不做跨设备同步；简约风格跟随系统深色。手机使用方式写进 README。"
+  },
+  "journal": [
+    {
+      "at": "2026-12-01 20:58:56",
+      "round": "deliver",
+      "applied": [
+        {
+          "path": "apps/water-tracker/index.html",
+          "bytes": 1910,
+          "backup": "apps/water-tracker/index.html.bak-1796129936040",
+          "created": false
+        },
+        {
+          "path": "apps/water-tracker/style.css",
+          "bytes": 4499,
+          "backup": "apps/water-tracker/style.css.bak-1796129936040",
+          "created": false
+        },
+        {
+          "path": "apps/water-tracker/app.js",
+          "bytes": 6767,
+          "backup": "apps/water-tracker/app.js.bak-1796129936040",
+          "created": false
+        },
+        {
+          "path": "apps/water-tracker/README.md",
+          "bytes": 2502,
+          "backup": "apps/water-tracker/README.md.bak-1796129936040",
+          "created": false
+        }
+      ]
+    }
+  ],
+  "frozen": {
+    "apps/water-tracker/tests/logic.test.mjs": "e3f325eef07662992d268a7fd66508a0d6570d007e689826f785b67f108c90db",
+    "apps/water-tracker/tests/run-dom-test.mjs": "fba5c885e6c739db4c57b40d8b4c71295db6fd023a3b30c92af134b9a47933b5",
+    "apps/water-tracker/tests/responsive.test.mjs": "584dd6eee243cd62f9bb2c52865b16d93b869634726afbfbfad28759e072920a"
+  }
+}
