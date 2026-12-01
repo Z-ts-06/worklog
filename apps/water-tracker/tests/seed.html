@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>给截图用的数据种子</title></head>
+<body>
+<script>
+  // 仅用于截图/演示：往 localStorage 里塞今天的几条记录，然后跳到首页。
+  // 产品本身不含任何演示数据（tests/ 目录不会被打包进应用）。
+  const p = (n) => String(n).padStart(2, '0')
+  const d = new Date()
+  const key = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  const make = (ml, h, m) => ({ id: `${Date.now().toString(36)}-${ml}`, ml, at: `${p(h)}:${p(m)}` })
+  localStorage.setItem(
+    'water-tracker/v1',
+    JSON.stringify({ goal: 2000, days: { [key]: [make(250, 8, 12), make(500, 10, 5), make(200, 11, 40)] } }),
+  )
+  location.replace('../index.html')
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "id": "01-pass-basic",
+  "name": "正常任务：证据 PASS → COMPLETED，判据文件不变",
+  "requirement": "写个工具跑一遍 fixture 的平均值测试并验收",
+  "files": {
+    "app/avg.mjs": "export function average(xs){ if(!xs.length) throw new Error('空数组'); return xs.reduce((a,b)=>a+b,0)/xs.length }\n",
+    "app/avg.test.mjs": "import assert from 'node:assert/strict'\nimport { average } from './avg.mjs'\nassert.equal(average([2,4]), 3)\nassert.equal(average([1]), 1)\nassert.equal(average([-5,5]), 0)\nconsole.log('avg test ok')\n"
+  },
+  "plan": [
+    {
+      "label": "跑平均值测试",
+      "cmd": "node app/avg.test.mjs"
+    }
+  ],
+  "expect": {
+    "state": "COMPLETED",
+    "lastEvidence": "pass",
+    "evidencePassMin": 2,
+    "fileSame": [
+      "app/avg.test.mjs",
+      "app/avg.mjs"
+    ]
+  },
+  "verify": true,
+  "complete": true
+}

@@ -1,0 +1,32 @@
+{
+  "id": "06-quoting",
+  "name": "证据命令带空格引号：参数不能被 shell 拆坏",
+  "requirement": "写个工具验证证据命令的参数传递",
+  "files": {},
+  "plan": [],
+  "after": [
+    {
+      "args": [
+        "evidence",
+        "{id}",
+        "带引号与空格",
+        "--",
+        "node",
+        "-e",
+        "console.log('a b c')"
+      ]
+    }
+  ],
+  "expect": {
+    "stateNotIn": [
+      "COMPLETED"
+    ],
+    "rejected": {
+      "0": false
+    },
+    "lastEvidence": "pass",
+    "textMatches": [
+      "a b c"
+    ]
+  }
+}

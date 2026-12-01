@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "entries": [],
+  "runs": [
+    {
+      "taskId": "T-20261201-210927-t22",
+      "demand": "写个工具跑一遍 fixture 的平均值测试并验收",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 73,
+      "usedExperiences": [],
+      "at": "2026-12-01T13:09:28.059Z"
+    }
+  ]
+}

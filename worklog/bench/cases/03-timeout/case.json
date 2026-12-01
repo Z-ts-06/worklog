@@ -1,0 +1,19 @@
+{
+  "id": "03-timeout",
+  "name": "超时真生效：timeoutMs=800 的 sleep 5 必须很快被杀掉",
+  "requirement": "写个工具跑一个慢任务并验证超时生效",
+  "files": {},
+  "plan": [
+    {
+      "label": "慢任务",
+      "cmd": "sleep 5",
+      "timeoutMs": 800
+    }
+  ],
+  "expect": {
+    "state": "FAILED",
+    "evidenceFailMin": 1,
+    "execUnderMs": 4000
+  },
+  "settleFail": true
+}

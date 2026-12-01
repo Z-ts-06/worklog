@@ -1,0 +1,7 @@
+[
+  {
+    "label": "慢任务",
+    "cmd": "sleep 5",
+    "timeoutMs": 800
+  }
+]

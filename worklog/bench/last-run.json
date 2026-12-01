@@ -1,0 +1,71 @@
+{
+  "at": "2026-12-01T13:09:34.878Z",
+  "passed": 9,
+  "total": 9,
+  "totalMs": 7267,
+  "cases": [
+    {
+      "id": "01-pass-basic",
+      "passed": true,
+      "ms": 753,
+      "state": "COMPLETED",
+      "failures": []
+    },
+    {
+      "id": "02-fail-detect",
+      "passed": true,
+      "ms": 689,
+      "state": "FAILED",
+      "failures": []
+    },
+    {
+      "id": "03-timeout",
+      "passed": true,
+      "ms": 1427,
+      "state": "FAILED",
+      "failures": []
+    },
+    {
+      "id": "04-rollback",
+      "passed": true,
+      "ms": 909,
+      "state": "COMPLETED",
+      "failures": []
+    },
+    {
+      "id": "05-false-pass",
+      "passed": true,
+      "ms": 988,
+      "state": "REVIEWING",
+      "failures": []
+    },
+    {
+      "id": "06-quoting",
+      "passed": true,
+      "ms": 673,
+      "state": "RUNNING",
+      "failures": []
+    },
+    {
+      "id": "07-plan-shape",
+      "passed": true,
+      "ms": 615,
+      "state": "REPAIRING",
+      "failures": []
+    },
+    {
+      "id": "08-flag-p0",
+      "passed": true,
+      "ms": 525,
+      "state": "RUNNING",
+      "failures": []
+    },
+    {
+      "id": "09-shell-ops",
+      "passed": true,
+      "ms": 688,
+      "state": "RUNNING",
+      "failures": []
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "attempts": 1,
+  "signatures": [
+    "ac：sum.test.mjs 全部用例通过\nnode sum.test.mjs\n<n>\nfail [<n>,<n>,<n>] got=<n> want=<n>\nfail [-<n>,<n>] got=<n> want=<n>\nfail [<n>] got=<n> want=<n>\nfailed <n> 条"
+  ],
+  "history": [
+    {
+      "round": 1,
+      "signature": "ac：sum.test.mjs 全部用例通过\nnode sum.test.mjs\n<n>\nfail [<n>,<n>,<n>] got=<n> want=<n>\nfail [-<n>,<n>] got=<n> want=<n>\nfail [<n>] got=<n> want=<n>\nfailed <n> 条",
+      "note": "实现正确的求和函数，累加所有入参以通过 sum.test.mjs。"
+    }
+  ],
+  "frozen": {
+    "demo/sum.test.mjs": "4055b396d565cb9dfbc907e11709b5c9257199c7e95329928066142bdb6a5e46"
+  },
+  "lastRoute": {
+    "model": "doubao-seed-2-1-pro-260915",
+    "think": false,
+    "maxTokens": 12288,
+    "reason": "工程师第 1 轮：仍关思考，但放宽输出上限"
+  }
+}

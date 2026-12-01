@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>奶茶 · 咖啡记录</title>
+<style>
+  :root{--bg:#faf7f2;--card:#fff;--ink:#2b2320;--muted:#8a7f78;--line:#eae1d8;--tea:#b5651d;--cof:#6f4e37;--warn:#c0392b;--ok:#2e7d52;--track:rgba(43,35,32,.09)}
+  @media (prefers-color-scheme:dark){:root{--bg:#171412;--card:#211d1a;--ink:#f0e9e2;--muted:#a3978d;--line:#352e29;--track:rgba(255,255,255,.10)}}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"PingFang SC",system-ui,sans-serif;padding:16px 14px 96px;max-width:560px;margin:0 auto}
+  h1{font-size:20px;margin:4px 0 14px;letter-spacing:.5px}
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .card .k{font-size:12px;color:var(--muted)}
+  .card .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+  .card .u{font-size:12px;color:var(--muted);margin-left:2px}
+  .bar{height:6px;border-radius:99px;background:var(--line);margin-top:8px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:var(--ok);width:0}
+  .bar.over > i{background:var(--warn)}
+  form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+  .row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .row > label{flex:1;min-width:120px;font-size:13px;color:var(--muted)}
+  select,input{width:100%;margin-top:4px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px}
+  button{font-size:15px;padding:11px 14px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+  button.primary{background:var(--tea);border-color:var(--tea);color:#fff;font-weight:600;width:100%}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .chips button{flex:1;min-width:64px;padding:8px 6px;font-size:13px}
+  .chips button.on{border-color:var(--tea);color:var(--tea);font-weight:600}
+  h2{font-size:15px;margin:18px 0 8px;color:var(--muted);font-weight:600}
+  ul{list-style:none;padding:0;margin:0}
+  li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  li .t{font-size:14px}
+  li .m{font-size:12px;color:var(--muted);margin-top:2px}
+  li .del{border:none;background:transparent;color:var(--muted);font-size:18px;padding:4px 8px}
+  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .week .day{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 2px;text-align:center}
+  .week .day b{display:block;font-size:17px;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .week .day span{font-size:11px;color:var(--muted)}
+  .week .day.has b{color:var(--ink)}
+  .week .day.has{background:color-mix(in srgb, var(--tea) 12%, var(--card));border-color:color-mix(in srgb, var(--tea) 35%, var(--line))}
+  .week .day.today{border-color:var(--tea);box-shadow:0 0 0 1px var(--tea) inset}
+  .week .day.today span{color:var(--tea);font-weight:600}
+  .empty{color:var(--muted);font-size:14px;text-align:center;padding:18px 0}
+  .foot{display:flex;gap:8px;margin-top:14px}
+  .foot button{flex:1;font-size:13px}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<h1>🧋 奶茶 · 咖啡记录</h1>
+
+<div class="cards">
+  <div class="card"><div class="k">今天</div><div class="v"><span id="v-count">0</span><span class="u">杯</span></div></div>
+  <div class="card"><div class="k">花费</div><div class="v">¥<span id="v-cost">0</span></div></div>
+  <div class="card"><div class="k">糖（建议 ≤25g/天）</div><div class="v"><span id="v-sugar">0</span><span class="u">g</span></div><div class="bar" id="b-sugar"><i></i></div></div>
+  <div class="card"><div class="k">咖啡因（建议 ≤400mg/天）</div><div class="v"><span id="v-caf">0</span><span class="u">mg</span></div><div class="bar" id="b-caf"><i></i></div></div>
+</div>
+
+<form id="f">
+  <div class="row">
+    <label>喝什么
+      <select id="type">
+        <option value="奶茶">奶茶</option>
+        <option value="咖啡">咖啡</option>
+        <option value="果茶">果茶</option>
+        <option value="纯茶">纯茶</option>
+        <option value="其他">其他</option>
+      </select>
+    </label>
+    <label>杯型
+      <select id="size">
+        <option value="中">中杯</option>
+        <option value="大">大杯</option>
+        <option value="小">小杯</option>
+      </select>
+    </label>
+  </div>
+  <label style="font-size:13px;color:var(--muted)">糖度
+    <div class="chips" id="sugar">
+      <button type="button" data-v="0">无糖</button>
+      <button type="button" data-v="30">三分</button>
+      <button type="button" data-v="50" class="on">五分</button>
+      <button type="button" data-v="70">七分</button>
+      <button type="button" data-v="100">全糖</button>
+    </div>
+  </label>
+  <div class="row" style="margin-top:10px">
+    <label>价格（元）<input id="price" type="number" inputmode="decimal" min="0" step="0.5" placeholder="18"></label>
+    <label>备注<input id="note" type="text" maxlength="20" placeholder="可选"></label>
+  </div>
+  <button class="primary" type="submit">记一杯</button>
+  <div class="hint" id="hint">估算：糖 0g · 咖啡因 0mg</div>
+</form>
+
+<h2>最近 7 天</h2>
+<div class="week" id="spark"></div>
+
+<h2>今天喝的</h2>
+<ul id="today"><li class="empty">还没有记录</li></ul>
+
+<h2>全部记录 <span id="all-count" style="font-weight:400"></span></h2>
+<ul id="all"></ul>
+
+<div class="foot">
+  <button id="csv">导出 CSV</button>
+  <button id="clear">清空全部</button>
+</div>
+
+<script>
+/* LOGIC-START */
+const SUGAR_BASE = { 奶茶: 50, 咖啡: 0, 果茶: 45, 纯茶: 0, 其他: 40 };
+const CAF_BASE = { 奶茶: 80, 咖啡: 100, 果茶: 30, 纯茶: 40, 其他: 40 };
+const SIZE_FACTOR = { 小: 0.75, 中: 1, 大: 1.3 };
+const LIMITS = { sugarG: 25, caffeineMg: 400 };
+
+function round1(n) { return Math.round(n * 10) / 10 }
+
+function estimate(entry) {
+  const base = SUGAR_BASE[entry.type] ?? 40;
+  const caf = CAF_BASE[entry.type] ?? 40;
+  const f = SIZE_FACTOR[entry.size] ?? 1;
+  const ratio = Math.max(0, Math.min(100, Number(entry.sugarPct) || 0)) / 100;
+  return {
+    sugarG: round1(base * f * ratio),
+    caffeineMg: Math.round(caf * f),
+    cost: round1(Number(entry.price) || 0),
+  };
+}
+
+function dayKey(ts) {
+  const d = new Date(ts);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function dayKeyOf(iso) { return dayKey(new Date(iso)) }
+
+function summarize(entries, nowTs) {
+  const today = dayKey(nowTs);
+  let count = 0, sugarG = 0, caffeineMg = 0, cost = 0;
+  for (const e of entries) {
+    if (dayKeyOf(e.at) !== today) continue;
+    const m = estimate(e);
+    count += 1; sugarG += m.sugarG; caffeineMg += m.caffeineMg; cost += m.cost;
+  }
+  return { count, sugarG: round1(sugarG), caffeineMg: Math.round(caffeineMg), cost: round1(cost) };
+}
+
+function limitStatus(totals, limits = LIMITS) {
+  const pct = (v, max) => Math.max(0, Math.min(100, Math.round((v / max) * 100)));
+  return {
+    sugar: { value: totals.sugarG, max: limits.sugarG, pct: pct(totals.sugarG, limits.sugarG), over: totals.sugarG > limits.sugarG },
+    caffeine: { value: totals.caffeineMg, max: limits.caffeineMg, pct: pct(totals.caffeineMg, limits.caffeineMg), over: totals.caffeineMg > limits.caffeineMg },
+  };
+}
+
+function streak(entries, nowTs) {
+  const days = new Set(entries.map((e) => dayKeyOf(e.at)));
+  if (days.size === 0) return 0;
+  let n = 0;
+  const cursor = new Date(nowTs);
+  // 今天没喝也从昨天开始数（连续记录不因今天还没喝而断）
+  if (!days.has(dayKey(cursor.getTime()))) cursor.setDate(cursor.getDate() - 1);
+  while (days.has(dayKey(cursor.getTime()))) {
+    n += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return n;
+}
+
+function dailySeries(entries, nowTs, days = 30) {
+  const counts = new Map();
+  for (const e of entries) {
+    const k = dayKeyOf(e.at);
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  const out = [];
+  const cursor = new Date(nowTs);
+  for (let i = days - 1; i >= 0; i -= 1) {
+    const d = new Date(cursor);
+    d.setDate(cursor.getDate() - i);
+    const k = dayKey(d.getTime());
+    out.push({ day: k, count: counts.get(k) || 0 });
+  }
+  return out;
+}
+
+function toCsv(entries) {
+  const head = ['时间', '类型', '杯型', '糖度%', '价格', '估算糖g', '估算咖啡因mg', '备注'];
+  const rows = entries.map((e) => {
+    const m = estimate(e);
+    return [new Date(e.at).toLocaleString('zh-CN'), e.type, e.size, e.sugarPct, m.cost, m.sugarG, m.caffeineMg, (e.note || '').replace(/[",\n]/g, ' ')];
+  });
+  return [head, ...rows].map((r) => r.map((c) => `"${c}"`).join(',')).join('\n');
+}
+/* LOGIC-END */
+
+const KEY = 'drinks.v1';
+const $ = (id) => document.getElementById(id);
+let state = load();
+let sugarPct = 50;
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY) || '[]') } catch { return [] }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)) }
+
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function render() {
+  const now = Date.now();
+  const t = summarize(state, now);
+  $('v-count').textContent = t.count;
+  $('v-cost').textContent = t.cost;
+  $('v-sugar').textContent = t.sugarG;
+  $('v-caf').textContent = t.caffeineMg;
+  const st = limitStatus(t);
+  for (const [id, s] of [['b-sugar', st.sugar], ['b-caf', st.caffeine]]) {
+    const el = $(id);
+    el.querySelector('i').style.width = s.pct + '%';
+    el.classList.toggle('over', s.over);
+  }
+
+  const todayKey = dayKey(now);
+  const todayList = state.filter((e) => dayKeyOf(e.at) === todayKey).sort((a, b) => b.at.localeCompare(a.at));
+  const ul = $('today');
+  ul.innerHTML = todayList.length
+    ? todayList.map((e) => {
+        const m = estimate(e);
+        return `<li><div><div class="t">${e.type} · ${e.size}杯 · ${e.sugarPct}%糖 ${e.note ? '· ' + e.note : ''}</div>
+          <div class="m">${fmtTime(e.at)} · 糖 ${m.sugarG}g · 咖啡因 ${m.caffeineMg}mg · ¥${m.cost}</div></div>
+          <button class="del" data-del="${e.id}" aria-label="删除">×</button></li>`;
+      }).join('')
+    : '<li class="empty">还没有记录</li>';
+
+  const all = [...state].sort((a, b) => b.at.localeCompare(a.at));
+  $('all-count').textContent = `（${all.length} 条 · 连续 ${streak(state, now)} 天）`;
+  const MAXSHOW = 30;
+  $('all').innerHTML = all.slice(0, MAXSHOW).map((e) => {
+    const m = estimate(e);
+    const d = new Date(e.at);
+    return `<li><div><div class="t">${d.getMonth() + 1}/${d.getDate()} ${fmtTime(e.at)} · ${e.type} ${e.sugarPct}%</div>
+      <div class="m">糖 ${m.sugarG}g · 咖啡因 ${m.caffeineMg}mg · ¥${m.cost}</div></div>
+      <button class="del" data-del="${e.id}" aria-label="删除">×</button></li>`;
+  }).join('') || '<li class="empty">还没有记录</li>';
+
+  const series = dailySeries(state, now, 7);
+  const WD = ['日', '一', '二', '三', '四', '五', '六'];
+  $('spark').innerHTML = series.map((s, i) => {
+    const d = new Date(s.day + 'T00:00:00');
+    const isToday = i === series.length - 1;
+    const cls = ['day', s.count ? 'has' : '', isToday ? 'today' : ''].filter(Boolean).join(' ');
+    return `<div class="${cls}" title="${s.day} ${s.count} 杯"><b>${s.count}</b><span>${isToday ? '今天' : '周' + WD[d.getDay()]}</span></div>`;
+  }).join('');
+}
+
+function preview() {
+  const e = { type: $('type').value, size: $('size').value, sugarPct, price: Number($('price').value) || 0 };
+  const m = estimate(e);
+  $('hint').textContent = `估算：糖 ${m.sugarG}g · 咖啡因 ${m.caffeineMg}mg`;
+}
+
+$('sugar').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-v]');
+  if (!b) return;
+  sugarPct = Number(b.dataset.v);
+  [...$('sugar').children].forEach((x) => x.classList.toggle('on', x === b));
+  preview();
+});
+
+$('f').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  state.push({
+    id: String(Date.now()) + Math.random().toString(16).slice(2, 6),
+    at: new Date().toISOString(),
+    type: $('type').value,
+    size: $('size').value,
+    sugarPct,
+    price: Number($('price').value) || 0,
+    note: $('note').value.trim(),
+  });
+  save(); render(); preview();
+  $('price').value = ''; $('note').value = '';
+});
+
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-del]');
+  if (!b) return;
+  state = state.filter((e) => e.id !== b.dataset.del);
+  save(); render();
+});
+
+$('csv').addEventListener('click', () => {
+  if (!state.length) return alert('还没有记录');
+  const blob = new Blob(['\ufeff' + toCsv(state)], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'drinks.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+$('clear').addEventListener('click', () => {
+  if (!state.length) return;
+  if (!confirm(`确定清空全部 ${state.length} 条记录？此操作不可撤销。`)) return;
+  state = []; save(); render();
+});
+
+['type', 'size', 'price'].forEach((id) => $(id).addEventListener('input', preview));
+render(); preview();
+</script>
+</body>
+</html>

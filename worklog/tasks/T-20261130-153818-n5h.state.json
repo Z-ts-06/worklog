@@ -1,0 +1,19 @@
+{
+  "attempts": 2,
+  "signatures": [
+    "ac1 测试脚本全部断言通过\nnode sum.test.mjs\n<n>\nnode:run_main:<n>\n triggeruncaughtexception(\n ^\n\nassertionerror [err_assertion]: sum([<n>,<n>,<n>]) 应为 <n>\n at file:sum.test.mjs:<n>:<n>\n at modulejob.run (node:module_job:<n>:<n>)\n at async node:loader:<n>:<n>\n at async asyncrunentrypointwithesmloader (node:run_main:<n>:<n>) {\n generatedmessage: false,\n code: 'err_assertion',\n actual: <n>,\n expected: <n>,\n operator: '==',\n diff: 'simple'\n}\n\nnode.js v26.<n>.<n>",
+    "ac1 测试脚本全部断言通过\nnode sum.test.mjs\n<n>\nnode:run_main:<n>\n triggeruncaughtexception(\n ^\n\nassertionerror [err_assertion]: sum([<n>,<n>,<n>]) 应为 <n>\n at file:sum.test.mjs:<n>:<n>\n at modulejob.run (node:module_job:<n>:<n>)\n at async node:loader:<n>:<n>\n at async asyncrunentrypointwithesmloader (node:run_main:<n>:<n>) {\n generatedmessage: false,\n code: 'err_assertion',\n actual: <n>,\n expected: <n>,\n operator: '==',\n diff: 'simple'\n}\n\nnode.js v26.<n>.<n>"
+  ],
+  "history": [
+    {
+      "round": 1,
+      "signature": "ac1 测试脚本全部断言通过\nnode sum.test.mjs\n<n>\nnode:run_main:<n>\n triggeruncaughtexception(\n ^\n\nassertionerror [err_assertion]: sum([<n>,<n>,<n>]) 应为 <n>\n at file:sum.test.mjs:<n>:<n>\n at modulejob.run (node:module_job:<n>:<n>)\n at async node:loader:<n>:<n>\n at async asyncrunentrypointwithesmloader (node:run_main:<n>:<n>) {\n generatedmessage: false,\n code: 'err_assertion',\n actual: <n>,\n expected: <n>,\n operator: '==',\n diff: 'simple'\n}\n\nnode.js v26.<n>.<n>",
+      "note": "新增 src/stats.js 实现 sum 与 average，并新增 test/stats.test.js 验证全部用例。"
+    },
+    {
+      "round": 2,
+      "signature": "ac1 测试脚本全部断言通过\nnode sum.test.mjs\n<n>\nnode:run_main:<n>\n triggeruncaughtexception(\n ^\n\nassertionerror [err_assertion]: sum([<n>,<n>,<n>]) 应为 <n>\n at file:sum.test.mjs:<n>:<n>\n at modulejob.run (node:module_job:<n>:<n>)\n at async node:loader:<n>:<n>\n at async asyncrunentrypointwithesmloader (node:run_main:<n>:<n>) {\n generatedmessage: false,\n code: 'err_assertion',\n actual: <n>,\n expected: <n>,\n operator: '==',\n diff: 'simple'\n}\n\nnode.js v26.<n>.<n>",
+      "note": "根因是失败现场运行的是 demo/sum.test.mjs（ESM 命名导入），而上一轮只新增了 CommonJS 的 src/stats.js，未满足该测试实际导入路径；本轮改为在 demo/stats.mjs 提供正确 ESM 实现，并让 demo/sum.test.mjs 从该模块导入，sum 用归约累加修正实际值 5→6，average 复用总和计算。"
+    }
+  ]
+}

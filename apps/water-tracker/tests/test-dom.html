@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>DOM 验收探针</title>
+</head>
+<body>
+  <!--
+    真实浏览器 DOM 验收探针（AC1/AC2/AC3/AC4/AC6）。
+    用 Chrome headless 跑：--dump-dom 会把渲染后的 DOM 打出来，
+    页面把结论写进 #probe-result，命令侧 grep "WATER-ALL-PASS" 即可判定。
+    markup 故意与 index.html 的 id 保持一致；不一致会被 responsive.test.mjs 抓住。
+  -->
+  <div id="probe-result">WATER-PENDING</div>
+  <div id="today"></div>
+  <div class="big"><span id="total">0</span><span class="unit">ml</span></div>
+  <span id="goal">2000</span>
+  <span id="percent">0%</span>
+  <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+  <p id="remain"></p>
+  <button type="button" class="chip" data-ml="200">+200ml</button>
+  <button type="button" class="chip" data-ml="250">+250ml</button>
+  <button type="button" class="chip" data-ml="500">+500ml</button>
+  <form id="form"><input id="input" type="number"><button type="submit">记一笔</button></form>
+  <p id="error" hidden></p>
+  <ul id="list"></ul>
+
+  <script type="module">
+    // file:// 下 Chrome 可能禁用 localStorage：能真用就用真的，不能就装一个内存版（结论里标注 storage=shim）
+    let storageMode = 'real'
+    try {
+      localStorage.setItem('__probe', '1')
+      localStorage.removeItem('__probe')
+    } catch {
+      storageMode = 'shim'
+      const map = new Map()
+      Object.defineProperty(window, 'localStorage', {
+        configurable: true,
+        value: {
+          getItem: (k) => (map.has(k) ? map.get(k) : null),
+          setItem: (k, v) => map.set(k, String(v)),
+          removeItem: (k) => map.delete(k),
+          clear: () => map.clear(),
+        },
+      })
+    }
+    await import('../app.js')
+
+    const out = document.getElementById('probe-result')
+    const $ = (id) => document.getElementById(id)
+    const total = () => Number($('total').textContent)
+    const rows = () => Array.from($('list').querySelectorAll('li.record'))
+    const fail = []
+    const check = (name, cond, extra = '') => {
+      if (!cond) fail.push(`${name}${extra ? '（' + extra + '）' : ''}`)
+    }
+
+    // 从干净状态开始：清掉可能残留的旧数据，再重画一次
+    localStorage.clear()
+    window.__water?.renderOnce?.()
+
+    // AC1：点 250 → 累计 250、列表 1 条
+    document.querySelector('[data-ml="250"]').click()
+    check('AC1 累计应为 250', total() === 250, `实际 ${total()}`)
+    check('AC1 列表应为 1 条', rows().length === 1, `实际 ${rows().length}`)
+    check('AC1 进度百分比已渲染', /%$/.test($('percent').textContent))
+
+    // AC2：再点 200 + 输入 50 → 累计 500、列表 3 条
+    document.querySelector('[data-ml="200"]').click()
+    $('input').value = '50'
+    $('form').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
+    check('AC2 250+200+50 应为 500', total() === 500, `实际 ${total()}`)
+    check('AC2 列表应为 3 条', rows().length === 3, `实际 ${rows().length}`)
+
+    // AC3：数据已写入 localStorage（等价于刷新后还能读回来）
+    const raw = localStorage.getItem('water-tracker/v1')
+    let stored = null
+    try { stored = JSON.parse(raw) } catch {}
+    const storedTotal = stored
+      ? Object.values(stored.days).flat().reduce((a, r) => a + Number(r.ml || 0), 0)
+      : -1
+    check('AC3 存储里合计应为 500', storedTotal === 500, `实际 ${storedTotal}`)
+
+    // AC4：删第一条 → 累计减少、列表变短
+    const before = total()
+    const firstMl = Number(rows()[0].querySelector('.ml').textContent.replace(/[^\d]/g, ''))
+    rows()[0].querySelector('.del').click()
+    check('AC4 累计应减少被删的那笔', total() === before - firstMl, `${before} → ${total()}，删的是 ${firstMl}`)
+    check('AC4 列表应剩 2 条', rows().length === 2, `实际 ${rows().length}`)
+
+    // AC6：非法输入被拒、有提示、不产生记录
+    const countBefore = rows().length
+    for (const bad of ['0', '-5', 'abc']) {
+      $('input').value = bad
+      $('input').dispatchEvent(new Event('input', { bubbles: true }))
+      $('form').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
+      check(`AC6「${bad}」应给出错误提示`, $('error').hidden === false && $('error').textContent.length > 0)
+    }
+    check('AC6 非法输入不应新增记录', rows().length === countBefore, `${countBefore} → ${rows().length}`)
+
+    out.textContent =
+      (fail.length === 0 ? 'WATER-ALL-PASS' : 'WATER-FAIL: ' + fail.join(' | ')) + ` [storage=${storageMode}]`
+  </script>
+</body>
+</html>

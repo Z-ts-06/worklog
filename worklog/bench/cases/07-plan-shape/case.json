@@ -1,0 +1,36 @@
+{
+  "id": "07-plan-shape",
+  "name": "计划文件必须是数组：给对象要明确报错，不能静默接受",
+  "requirement": "写个工具验证计划文件格式校验",
+  "files": {},
+  "plan": [
+    {
+      "label": "空转",
+      "cmd": "node -e process.exit(0)"
+    }
+  ],
+  "after": [
+    {
+      "files": {
+        "bad-plan.json": "{\"steps\":[]}"
+      },
+      "args": [
+        "plan",
+        "{id}",
+        "--file",
+        "bad-plan.json"
+      ]
+    }
+  ],
+  "expect": {
+    "stateNotIn": [
+      "COMPLETED"
+    ],
+    "rejected": {
+      "0": true
+    },
+    "afterError": {
+      "0": "计划必须是非空数组"
+    }
+  }
+}

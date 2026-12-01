@@ -1,0 +1,16 @@
+{
+  "attempts": 1,
+  "signatures": [
+    "ac1 测试脚本全部断言通过\nnode sum.test.mjs\n<n>\nnode:run_main:<n>\n triggeruncaughtexception(\n ^\n\nassertionerror [err_assertion]: sum([<n>,<n>,<n>]) 应为 <n>\n at file:sum.test.mjs:<n>:<n>\n at modulejob.run (node:module_job:<n>:<n>)\n at async node:loader:<n>:<n>\n at async asyncrunentrypointwithesmloader (node:run_main:<n>:<n>) {\n generatedmessage: false,\n code: 'err_assertion',\n actual: <n>,\n expected: <n>,\n operator: '==',\n diff: 'simple'\n}\n\nnode.js v26.<n>.<n>"
+  ],
+  "history": [
+    {
+      "round": 1,
+      "signature": "ac1 测试脚本全部断言通过\nnode sum.test.mjs\n<n>\nnode:run_main:<n>\n triggeruncaughtexception(\n ^\n\nassertionerror [err_assertion]: sum([<n>,<n>,<n>]) 应为 <n>\n at file:sum.test.mjs:<n>:<n>\n at modulejob.run (node:module_job:<n>:<n>)\n at async node:loader:<n>:<n>\n at async asyncrunentrypointwithesmloader (node:run_main:<n>:<n>) {\n generatedmessage: false,\n code: 'err_assertion',\n actual: <n>,\n expected: <n>,\n operator: '==',\n diff: 'simple'\n}\n\nnode.js v26.<n>.<n>",
+      "note": "修复 sum 求和逻辑，确保数组全部元素累加；average 基于总和除以长度，并导出两个函数供测试导入。"
+    }
+  ],
+  "frozen": {
+    "demo/sum.test.mjs": "641587f36b352b94e4962c4a21a16dc3d238f091597dfd4a3e5a5fbe2a90e014"
+  }
+}

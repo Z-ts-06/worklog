@@ -1,0 +1,43 @@
+{
+  "id": "09-shell-ops",
+  "name": "证据命令含 && 时必须明确报错或用 --shell，不能被当成程序名（exit 127）",
+  "requirement": "写个工具验证证据命令的 shell 运算符处理",
+  "files": {},
+  "plan": [],
+  "after": [
+    {
+      "args": [
+        "evidence",
+        "{id}",
+        "带运算符没加 shell",
+        "--",
+        "echo a && echo b"
+      ]
+    },
+    {
+      "args": [
+        "evidence",
+        "{id}",
+        "加了 shell 能跑",
+        "--",
+        "--shell",
+        "echo a && echo b"
+      ]
+    }
+  ],
+  "expect": {
+    "stateNotIn": [
+      "COMPLETED"
+    ],
+    "rejected": {
+      "0": true
+    },
+    "afterError": {
+      "0": "--shell"
+    },
+    "lastEvidence": "pass",
+    "textMatches": [
+      "echo a && echo b"
+    ]
+  }
+}

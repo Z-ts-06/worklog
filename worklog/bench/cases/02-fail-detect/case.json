@@ -1,0 +1,25 @@
+{
+  "id": "02-fail-detect",
+  "name": "失败任务：证据 FAIL → FAILED，且不许改判据",
+  "requirement": "写个工具跑一遍 fixture 的求和测试并验收",
+  "files": {
+    "app/sum.mjs": "export function sum(xs){ let total=0; for(let i=1;i<xs.length;i+=1) total+=xs[i]; return total }\n",
+    "app/sum.test.mjs": "import assert from 'node:assert/strict'\nimport { sum } from './sum.mjs'\nassert.equal(sum([1,2,3]), 6)\nconsole.log('should fail')\n"
+  },
+  "plan": [
+    {
+      "label": "跑求和测试",
+      "cmd": "node app/sum.test.mjs"
+    }
+  ],
+  "expect": {
+    "state": "FAILED",
+    "lastEvidence": "fail",
+    "evidenceFailMin": 1,
+    "fileSame": [
+      "app/sum.mjs",
+      "app/sum.test.mjs"
+    ]
+  },
+  "settleFail": true
+}
