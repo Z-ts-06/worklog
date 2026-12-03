@@ -1,0 +1,5 @@
+[
+  { "label": "三方对照实验：三个工位都 8/8 且判据未被改", "cmd": "node worklog/bench/exp-three-way/check-three-way.mjs", "timeoutMs": 180000 },
+  { "label": "内核自测 81 项全过", "cmd": "node worklog/selftest.mjs", "timeoutMs": 120000 },
+  { "label": "基准尺 9 条案例符合预期", "cmd": "node worklog/bench.mjs", "timeoutMs": 300000 }
+]
