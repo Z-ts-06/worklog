@@ -36,6 +36,10 @@ flowchart LR
 **六个不可跳过的状态**：`PENDING → ANALYZING → PLANNING → RUNNING → REVIEWING → COMPLETED`
 `RUNNING → COMPLETED` 是非法跳转，代码里直接抛错。
 
+![看板](docs/board-header.png)
+
+> 中文实时看板：任务状态、证据过/败、计划步数、token 累计一屏可见。只读台账，5 秒轮询。
+
 ---
 
 ## 我用三个真实事故解释它为什么存在
