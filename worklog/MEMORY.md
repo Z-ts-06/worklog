@@ -1,6 +1,6 @@
 # 经验库（自动生成，别手改；要改就改 memory.json 或走 run.mjs learn）
 
-条目：8　战绩：29
+条目：8　战绩：30
 
 ## EXP-001　pitfall　用上 13 次
 - 症状：验收脚本被改（工程师改了 test/判据文件让检查通过）｜AssertionError 消失但功能仍错
