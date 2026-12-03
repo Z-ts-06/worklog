@@ -28,7 +28,7 @@ import { readFileSync } from 'node:fs'
 import { triage } from './lib/triage.mjs'
 import { guard, describeGuard } from './lib/guard.mjs'
 import { contractGate, validateContract } from './lib/contract.mjs'
-import { acquireLock, runnableQueue, appendRecord, approvalOf, approve, createTask, currentState, evidenceSummary, grantApproval, lastEvidenceStatus, lastJournal, listTasks, pushJournal, readPlan, readState, readTask, recordContract, recordEvidence, recordPlan, recordReport, recordTicket, releaseLock, setState, setMeta, updateIndex, writeState } from './lib/ledger.mjs'
+import { acquireLock, runnableQueue, appendRecord, approvalOf, approve, createTask, currentState, evidenceSummary, grantApproval, kindStats, lastEvidenceStatus, lastJournal, listTasks, pushJournal, readPlan, readState, readTask, recordContract, recordEvidence, recordPlan, recordReport, recordTicket, releaseLock, setState, setMeta, updateIndex, writeState } from './lib/ledger.mjs'
 import { chatAny, extractJson, isQuotaError, ANALYST_SYSTEM } from './lib/doubao.mjs'
 import { applyFiles, rollback, runPlan, snapshotPlanFiles, verifySnapshot } from './lib/executor.mjs'
 import { scanPlan } from './lib/policy.mjs'
@@ -38,10 +38,18 @@ import { arkQuotaCooldownLeft, clearArkQuota, clearCooldown, cooldownLeft, markA
 import { renderBoard } from './lib/board.mjs'
 import { codexAvailable, codexOaiReady, proposeFixViaCodex } from './lib/codex.mjs'
 import { loadMemory, markUsed, matchExperiences, recordExperience, recordRun, speedStats } from './lib/memory.mjs'
+import { setWorkflow, switchReport } from './lib/switch.mjs'
 import { buildTicket, collectContextFiles } from './lib/ticket.mjs'
 import { proposeFix, validatePatch } from './lib/engineer.mjs'
-import { writeFileSync, readFileSync as readFile } from 'node:fs'
-import { join } from 'node:path'
+import { writeFileSync, readFileSync as readFile, mkdirSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// worklog 根目录。以前工单路径写死成 join('worklog','tasks',…)，
+// 依赖"调用方的 cwd 就是项目根"——在隔离目录（bench 的 .gold/<case>）里跑 exec 会
+// ENOENT: worklog/tasks/<id>.ticket-1.md，而那个报错被 bench 当成"首轮 FAIL 证据"，
+// 于是 b2 长期假阳性：它从来没真正走过生成工单这条路。现在跟随 WORKLOG_DIR。
+const WORKLOG_ROOT = process.env.WORKLOG_DIR ?? dirname(fileURLToPath(import.meta.url))
 
 const argv = process.argv.slice(2)
 
@@ -368,7 +376,8 @@ function makeTicket(id, doc, failure, signature, round, sameSignatureTwice, stra
     experiences,
     contextFiles: collectContextFiles({ plan, failure }),
   })
-  const ticketPath = join('worklog', 'tasks', `${id}.ticket-${round}.md`)
+  const ticketPath = join(WORKLOG_ROOT, 'tasks', `${id}.ticket-${round}.md`)
+  mkdirSync(dirname(ticketPath), { recursive: true })
   writeFileSync(ticketPath, text)
   recordTicket(id, text, round)
   if (experiences.length > 0) {
@@ -841,11 +850,20 @@ function runLearn(rest) {
 function runStats() {
   const rows = speedStats()
   const mem = loadMemory()
+  const { buckets, causes } = kindStats()
+  const real = buckets.real
   out({
     ok: true,
     entries: mem.entries.length,
     runs: mem.runs.length,
     usedEntries: mem.entries.filter((e) => (e.hits ?? 0) > 0).length,
+    byKind: buckets,
+    causes,
+    realSuccessRate: real.successRate,
+    headline:
+      real.successRate === null
+        ? '真实需求还没有跑完一条，无法算成功率'
+        : `真实需求成功率 ${(real.successRate * 100).toFixed(1)}%（${real.completed}/${real.completed + real.failed}），探针 ${buckets.probe.total} 条不计入`,
     comparisons: rows,
     verdict: rows.length === 0 ? '还没有同类任务跑过两次以上，无法比较' : rows.some((r) => r.improved) ? '有同类任务第二次确实更快（轮数下降）' : '还没有出现加速，继续积累',
   })
@@ -980,6 +998,14 @@ async function main() {
       return runLearn(argv.slice(1))
     case 'stats':
       return runStats()
+    case 'bench': {
+      const { spawnSync } = await import('node:child_process')
+      const { dirname: dn } = await import('node:path')
+      const { fileURLToPath: fu } = await import('node:url')
+      const here = dn(fu(import.meta.url))
+      const r = spawnSync(process.execPath, [here + '/bench-gold.mjs', ...argv.slice(1)], { stdio: 'inherit' })
+      process.exit(r.status ?? 1)
+    }
     case 'cost':
       return runCost(argv.slice(1))
     case 'board':
@@ -997,11 +1023,44 @@ async function main() {
       const doc = need(argv[1])
       return out({ ok: true, id: argv[1], meta: doc.meta, sections: doc.sections })
     }
+    case 'on':
+    case 'off': {
+      const enabled = argv[0] === 'on'
+      const note = argv.slice(1).join(' ').trim()
+      const r = setWorkflow(WORKLOG_ROOT, enabled, note)
+      return out({
+        ok: true,
+        ...r,
+        hint: r.changed
+          ? enabled
+            ? '已开：下一次请求起 AGENTS.md 会被重新加载，铁律生效'
+            : '已关：AGENTS.md 改名为 AGENTS.md.off，下一次请求起不再被加载；内容没删，随时 on 回来'
+          : '没有变化',
+        state: switchReport(WORKLOG_ROOT),
+      })
+    }
+    case 'mode': {
+      const r = switchReport(WORKLOG_ROOT)
+      return out({
+        ok: true,
+        enabled: r.enabled,
+        missing: r.missing,
+        lastChange: r.lastChange,
+        ledgerTasks: r.ledgerTasks,
+        files: { on: r.onPath, off: r.offPath },
+        stillWorks: r.stillWorks,
+        hint: r.missing
+          ? 'AGENTS.md 与 AGENTS.md.off 都不存在——规则文件丢了，不是"关掉"'
+          : r.enabled
+            ? '工作流开着：我会按 AGENTS.md 的铁律走台账'
+            : '工作流关着：我只会按 DSH 原生能力干活，不记账、不冻结判据',
+      })
+    }
     default:
       return out({
         ok: false,
         error: '未知子命令',
-        usage: ['new "<需求>"', 'contract <id>', 'approve <id>', 'state <id> <STATE>', 'evidence <id> <标签> -- <命令>', 'report <id> --text/--file/stdin', 'plan <id> --file plan.json', 'exec <id> [--auto-repair] [--max 3]', 'repair <id>', 'deliver <id> --json patch.json', 'verify <id>', 'rollback <id>', 'resume <id>', 'status <id>', 'pending', 'recall <关键词>', 'learn <id>', 'stats', 'cost [id]', 'board', 'queue', 'drain [--parallel 2]', 'list', 'show <id>'],
+        usage: ['new "<需求>"', 'contract <id>', 'approve <id>', 'state <id> <STATE>', 'evidence <id> <标签> -- <命令>', 'report <id> --text/--file/stdin', 'plan <id> --file plan.json', 'exec <id> [--auto-repair] [--max 3]', 'repair <id>', 'deliver <id> --json patch.json', 'verify <id>', 'rollback <id>', 'resume <id>', 'status <id>', 'pending', 'recall <关键词>', 'learn <id>', 'stats', 'bench [b1|b2|b3] [--save-baseline]', 'cost [id]', 'board', 'queue', 'drain [--parallel 2]', 'list', 'show <id>'],
       }, 2)
   }
 }
