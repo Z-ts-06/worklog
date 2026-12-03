@@ -17,6 +17,13 @@ import path from 'node:path'
 
 export const CODEX_BIN = process.env.CODEX_BIN ?? 'codex'
 export const CODEX_MODEL = process.env.CODEX_MODEL ?? 'doubao-seed-2-1-pro-260915'
+/**
+ * ChatGPT 会员登录后能用的模型 id。
+ * 2026-12-04 实测（codex-cli 0.172.0 + ChatGPT 登录）：gpt-5-codex / gpt-5.1-codex /
+ * gpt-5.2 / gpt-5.2-codex 全部报 `model is not supported when using Codex with a ChatGPT account`，
+ * 只有 gpt-6.2-sol 能返回结果。会员套餐支持的 id 会变，改这个环境变量即可，不用动代码。
+ */
+export const CODEX_OAI_MODEL = process.env.CODEX_OAI_MODEL ?? 'gpt-6.2-sol'
 
 /** codex 装没装（一次判定，不抛错）。 */
 /** ChatGPT 会员登录后 oai profile 的路径（会员额度，不走 API key） */
@@ -42,7 +49,7 @@ export function codexOaiReady(bin = CODEX_BIN) {
 }
 
 /** 建 oai profile（登录后调用；已存在就不覆盖）。 */
-export function ensureOaiProfile(model = process.env.CODEX_OAI_MODEL ?? 'gpt-5.2-codex') {
+export function ensureOaiProfile(model = process.env.CODEX_OAI_MODEL ?? CODEX_OAI_MODEL) {
   if (existsSync(OAI_CONFIG_PATH)) return { created: false, path: OAI_CONFIG_PATH }
   writeFileSync(
     OAI_CONFIG_PATH,
@@ -58,6 +65,32 @@ export function ensureOaiProfile(model = process.env.CODEX_OAI_MODEL ?? 'gpt-5.2
 export function codexAvailable(bin = CODEX_BIN) {
   const r = spawnSync(bin, ['--version'], { encoding: 'utf8' })
   return { ok: r.status === 0, version: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() }
+}
+
+/**
+ * 找出一个能给 codex 用的 HTTP 代理。
+ * 为什么必须管：macOS 的系统代理（Clash Verge: 127.0.0.1:7897）只有 App 层的客户端会读，
+ * codex 是 Rust 二进制，只认 HTTPS_PROXY/HTTP_PROXY 环境变量。2026-12-04 实测：
+ * 不注入代理时 codex 打 OpenAI 只会在那儿 `Reconnecting... 5/5` 然后
+ * `Falling back from WebSockets to HTTPS transport. request timed out`，
+ * 看起来像"会员没生效"，其实是根本没连出去。
+ */
+export function detectProxy() {
+  const fromEnv = process.env.HTTPS_PROXY ?? process.env.https_proxy ?? process.env.HTTP_PROXY ?? process.env.http_proxy
+  if (fromEnv) return fromEnv
+  if (process.platform !== 'darwin') return null
+  try {
+    const r = spawnSync('scutil', ['--proxy'], { encoding: 'utf8', timeout: 4000 })
+    const t = r.stdout ?? ''
+    const enabled = /HTTPSEnable\s*:\s*1/.test(t) || /HTTPEnable\s*:\s*1/.test(t)
+    if (!enabled) return null
+    const port = (t.match(/HTTPSPort\s*:\s*(\d+)/) ?? t.match(/HTTPPort\s*:\s*(\d+)/) ?? [])[1]
+    const host = (t.match(/HTTPSProxy\s*:\s*(\S+)/) ?? t.match(/HTTPProxy\s*:\s*(\S+)/) ?? [])[1]
+    if (!port) return null
+    return `http://${host && host !== '(null)' ? host : '127.0.0.1'}:${port}`
+  } catch {
+    return null
+  }
 }
 
 /** 从 credentials 文件取 ARK_API_KEY（与 doubao.mjs 同源，不硬编码）。 */
@@ -86,7 +119,27 @@ const JSON_RULE = `只输出一个 JSON 对象，不要 markdown 代码块、不
 1. 只改实现代码，绝不修改测试、验收脚本、判据文件——那等于改考卷。
 2. 不要删除或跳过任何断言。
 3. path 必须是已存在的文件的绝对路径，不要新建无关文件。
-4. content 是完整文件内容，不是 diff。`
+4. content 是完整文件内容，不是 diff。
+5. 你没有写权限：任何落盘都由外部程序按你输出的 files 执行。禁止自己调用工具修改文件。`
+
+/**
+ * codex 的越权探测：跑之前跑之后各看一眼 `git status --porcelain`，
+ * 差集就是它自己动手改了、但没写进 patch 的文件。
+ * 为什么必要：2026-12-04 实测 danger-full-access 下（不这样它连源文件都读不到），
+ * codex 会一边回 patch、一边顺手把文件改了——那次它给 README 加了一行"oai smoke test"。
+ * 边界靠外层沙箱兜不住"工作区内乱写"，只能靠这个对比把越权暴露出来。
+ */
+const DIRTY_IGNORE = /^(?:\.codex-home\/|worklog\/tasks\/|worklog\/costs\.jsonl|worklog\/shots\/)/
+
+function gitDirty(cwd) {
+  const r = spawnSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf8', timeout: 10000 })
+  if (r.status !== 0) return null
+  return (r.stdout ?? '')
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .filter((s) => !DIRTY_IGNORE.test(s.replace(/^[A-Z?!]{1,2}\s+/, '')))
+}
 
 /**
  * 补丁的 JSON Schema —— 用 codex 的 `--output-schema` 强制形状。
@@ -120,11 +173,12 @@ const PATCH_SCHEMA = {
  * @param {{cwd?:string, timeoutMs?:number, model?:string, extraContext?:string}} opts
  */
 export function proposeFixViaCodex(ticketText, { cwd = process.cwd(), timeoutMs = 600000, model, profile, extraContext = '', bin = CODEX_BIN } = {}) {
-  // profile 为空 → 默认后端（方舟豆包）；'ds'/'dsflash' → DeepSeek 官方（~/.codex/<profile>.config.toml）
-  const useDs = Boolean(profile)
-  const key = useDs ? deepseekKey() : arkKey()
-  if (!key) return { ok: false, error: useDs ? '缺 DEEPSEEK_API_KEY（读 ~/.dsh/.credentials.yaml 失败）' : '缺 ARK_API_KEY（读 ~/.dsh/.credentials.yaml 失败）' }
-  const modelUsed = model ?? (profile === 'dsflash' ? 'deepseek-flash' : profile ? 'deepseek-v4-pro' : CODEX_MODEL)
+  // profile 为空 → 方舟豆包；'ds'/'dsflash' → DeepSeek 官方；'oai' → ChatGPT 会员（走 auth.json，不需要 API key）
+  const isOai = profile === 'oai'
+  const useDs = profile === 'ds' || profile === 'dsflash'
+  const key = isOai ? null : useDs ? deepseekKey() : arkKey()
+  if (!isOai && !key) return { ok: false, error: useDs ? '缺 DEEPSEEK_API_KEY（读 ~/.dsh/.credentials.yaml 失败）' : '缺 ARK_API_KEY（读 ~/.dsh/.credentials.yaml 失败）' }
+  const modelUsed = model ?? (isOai ? CODEX_OAI_MODEL : profile === 'dsflash' ? 'deepseek-flash' : useDs ? 'deepseek-v4-pro' : CODEX_MODEL)
   const avail = codexAvailable(bin)
   if (!avail.ok) return { ok: false, error: `codex 不可用：${avail.err || '未安装'}` }
 
@@ -134,11 +188,19 @@ export function proposeFixViaCodex(ticketText, { cwd = process.cwd(), timeoutMs 
   writeFileSync(schemaFile, JSON.stringify(PATCH_SCHEMA))
   const prompt = `${ticketText}\n\n${extraContext ? `补充上下文：\n${extraContext}\n\n` : ''}${JSON_RULE}`
   const started = Date.now()
+  const dirtyBefore = gitDirty(cwd)
   const args = ['exec']
   if (profile) args.push('--profile', profile)
+  // 会员后端的模型 id 必须显式给：oai profile 文件里写的 gpt-5.2-codex 不被 ChatGPT 账号支持，
+  // 靠 toml 会每次都失败（2026-12-04 实测）。
+  if (isOai) args.push('-m', modelUsed)
   args.push(
     '--skip-git-repo-check',
-    '--sandbox', 'read-only',
+    // 2026-12-04 实测：read-only / disk-full-read-access 在 DSH 自己的 seatbelt 沙箱里
+    // 起不来嵌套沙箱，codex 只会回「沙箱启动失败，无法读取文件」——它连源文件都看不到，
+    // 自然给不出 patch。danger-full-access 不启它自己的沙箱，边界由外层 DSH
+    // workspace-write 兜着；再加 git 前后对比，防止它绕过 patch 直接改文件。
+    '--sandbox', 'danger-full-access',
     // 每次调用都独立执行，不在 ~/.codex 里堆会话（之前 21 个 rollout 就是这么攒的）
     '--ephemeral',
     '--output-schema', schemaFile,
@@ -155,7 +217,9 @@ export function proposeFixViaCodex(ticketText, { cwd = process.cwd(), timeoutMs 
     const userCodex = path.join(process.env.HOME ?? '', '.codex')
     if (existsSync(userCodex)) {
       for (const f of readdirSync(userCodex)) {
-        if (!f.endsWith('.toml')) continue
+        // profile 配置要跟过去，否则 --profile ds 报 "profile not found"；
+        // auth.json 也要跟过去，否则 codex:oai 在 CODEX_HOME 里找不到登录态，报 not logged in。
+        if (!f.endsWith('.toml') && f !== 'auth.json') continue
         const dst = path.join(codexHome, f)
         if (!existsSync(dst)) writeFileSync(dst, readFileSync(path.join(userCodex, f)))
       }
@@ -163,12 +227,17 @@ export function proposeFixViaCodex(ticketText, { cwd = process.cwd(), timeoutMs 
   } catch {
     /* 只读场景下让 codex 自己报错 */
   }
+  const proxy = detectProxy()
   const env = {
     ...process.env,
     CODEX_HOME: process.env.CODEX_HOME ?? codexHome,
-    ...(useDs ? { DEEPSEEK_API_KEY: key } : { ARK_API_KEY: key }),
+    ...(isOai ? {} : useDs ? { DEEPSEEK_API_KEY: key } : { ARK_API_KEY: key }),
+    // codex 不读 macOS 系统代理，必须显式给；否则只会 Reconnecting 然后超时
+    ...(proxy && !process.env.HTTPS_PROXY ? { HTTPS_PROXY: proxy, HTTP_PROXY: proxy, ALL_PROXY: proxy } : {}),
   }
   const r = spawnSync(bin, args, { encoding: 'utf8', timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, env })
+  const dirtyAfter = gitDirty(cwd)
+  const sideEffects = dirtyBefore && dirtyAfter ? dirtyAfter.filter((f) => !dirtyBefore.includes(f)) : []
   const elapsedMs = Date.now() - started
   const stdout = r.stdout ?? ''
   const stderr = r.stderr ?? ''
@@ -219,7 +288,9 @@ export function proposeFixViaCodex(ticketText, { cwd = process.cwd(), timeoutMs 
     exitCode: r.status,
     tokensUsed: tokensMatch ? Number(tokensMatch[1].replace(/,/g, '')) : null,
     model: modelUsed,
-    backend: useDs ? `codex:${profile}` : 'codex:ark',
+    backend: isOai || useDs ? `codex:${profile}` : 'codex:ark',
+    // 非空 = codex 自己动了文件（patch 之外的改动）。上层应当把这些改动当"未受审的"，别直接接受
+    sideEffects,
     raw: parsed ? undefined : raw.slice(0, 2000),
     stderr: stderr ? stderr.slice(-1500) : undefined,
     warnings: `${stderr}\n${stdout}`
