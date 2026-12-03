@@ -1,9 +1,0 @@
-{
-  "attempts": 0,
-  "signatures": [],
-  "history": [],
-  "frozen": {
-    "worklog/selftest.mjs": "cdc445dde9a86e93137dac990c2a5526f1a0b3d87f4de9ac3abd304b60a5bf8c",
-    "worklog/bench.mjs": "969cad9bc841e4fda8d9ff175445cd247ada60014211d2133843f2db239a8b6c"
-  }
-}
