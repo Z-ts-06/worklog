@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-01T17:29:09.304Z",
+  "passed": 3,
+  "total": 3,
+  "passRate": 1,
+  "avgAttempts": 1,
+  "avgTokens": 0,
+  "avgMs": 666,
+  "results": [
+    {
+      "id": "b1-simple",
+      "taskId": "T-20261202-012907-d1s",
+      "passed": true,
+      "attempts": 1,
+      "tokens": 0,
+      "ms": 381,
+      "failures": []
+    },
+    {
+      "id": "b2-fix",
+      "taskId": "T-20261202-012907-v59",
+      "passed": true,
+      "attempts": 1,
+      "tokens": 0,
+      "ms": 824,
+      "failures": []
+    },
+    {
+      "id": "b3-deliver",
+      "taskId": "T-20261202-012908-tfk",
+      "passed": true,
+      "attempts": 1,
+      "tokens": 0,
+      "ms": 794,
+      "failures": []
+    }
+  ]
+}

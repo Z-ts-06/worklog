@@ -4,7 +4,7 @@
  * node worklog/selftest.mjs
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,6 +24,7 @@ import { extractLoose } from './lib/json5lite.mjs'
 import { arkKey, codexAvailable, codexOaiReady, deepseekKey, ensureOaiProfile, proposeFixViaCodex } from './lib/codex.mjs'
 import { clearCooldown, cooldownLeft, markArkQuota, markCooldown, substituteBackend } from './lib/quota.mjs'
 import { createTask, runnableQueue, listTasks, readTask, evidenceSummary } from './lib/ledger.mjs'
+import { setWorkflow, workflowStatus } from './lib/switch.mjs'
 
 let pass = 0
 let fail = 0
@@ -413,7 +414,14 @@ check('状态机允许 REPAIRING→WAITING_APPROVAL（额度受限等人确认�
 })
 
 check('工单会带上相关文件现状（直连豆包没有读文件能力）', () => {
-  const files = collectContextFiles({ plan: [{ cmd: 'node demo/multi/check.mjs' }], cwd: PROJECT_ROOT })
+  // 自足式：在临时目录里造一套"计划脚本 + 它 import 的源码"，不依赖项目里恰好
+  // 存在 demo/ 目录——原来那条依赖 PROJECT_ROOT 下的 demo/multi/check.mjs，
+  // 一旦把 worklog 拷到别的目录（可移植性验证）就会假失败。
+  const ctxDir = mkdtempSync(join(tmpdir(), 'ticket-ctx-'))
+  mkdirSync(join(ctxDir, 'demo', 'multi'), { recursive: true })
+  writeFileSync(join(ctxDir, 'demo', 'multi', 'check.mjs'), "import { mean } from '../../mean.mjs'\nconsole.log(mean([1,2]))\n")
+  writeFileSync(join(ctxDir, 'mean.mjs'), 'export const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length\n')
+  const files = collectContextFiles({ plan: [{ cmd: 'node demo/multi/check.mjs' }], cwd: ctxDir })
   if (files.length === 0) return '没收集到文件'
   const text = buildTicket({
     id: 'T-SELFTEST',
@@ -424,6 +432,7 @@ check('工单会带上相关文件现状（直连豆包没有读文件能力）'
     round: 1,
     contextFiles: files,
   })
+  rmSync(ctxDir, { recursive: true, force: true })
   return text.includes('相关文件现状') && text.includes('mean') ? true : '工单里没有文件现状段'
 })
 
@@ -474,10 +483,12 @@ check('会员冷却可标记/读取/清除（与方舟冷却互不干扰）', ()
   const after = j(run(['quota', '--kind', 'oai'])).cooling
   return before === false && during.cooling === true && after === false ? true : JSON.stringify({ before, during, after })
 })
-check('未登录会员后端不就绪，且原因说的是"未登录"（不静默失败）', () => {
+check('会员后端就绪判定与原因文案一致（登录了=ready，没登录=说"未登录"）', () => {
   const r = codexOaiReady()
-  if (r.ready === true) return '本机已登录，跳过'
-  return /未登录/.test(r.reason) ? true : JSON.stringify(r)
+  // 这台机器两种状态都可能出现（2026-12-04 用户开通会员后就绪了），
+  // 所以断言的是"判定与文案不打架"，而不是写死某一个状态。
+  if (r.ready === true) return /已登录/.test(r.reason) ? true : JSON.stringify(r)
+  return /未登录|未安装|缺少/.test(r.reason) ? true : JSON.stringify(r)
 })
 check('oai profile 已存在时不覆盖（不踩用户改的模型）', () => {
   const r = ensureOaiProfile('gpt-5.2-codex')
@@ -495,6 +506,40 @@ check('ModelNotOpen 与 429 都算"值得换下一个模型"的错误', () => {
   const a = isQuotaError(new Error('Ark 错误 HTTP 429 SetLimitExceeded'))
   const b = /ModelNotOpen|NotFound/.test('Ark 错误 HTTP 404 ModelNotOpen your account')
   return a === true && b === true ? true : JSON.stringify({ a, b })
+})
+
+check('开关：off 改名成 .off、on 能原样还原（内容不丢）', () => {
+  const sw = mkdtempSync(join(tmpdir(), 'sw-'))
+  mkdirSync(join(sw, 'worklog'), { recursive: true })
+  writeFileSync(join(sw, 'AGENTS.md'), '# 规则\n第二行\n')
+  const off = setWorkflow(join(sw, 'worklog'), false, 'test')
+  if (!off.changed) return `off 没生效：${JSON.stringify(off)}`
+  if (existsSync(join(sw, 'AGENTS.md'))) return 'off 之后 AGENTS.md 还在'
+  if (!existsSync(join(sw, 'AGENTS.md.off'))) return 'off 之后没有 .off'
+  const on = setWorkflow(join(sw, 'worklog'), true)
+  if (!on.changed) return `on 没生效：${JSON.stringify(on)}`
+  const back = readFileSync(join(sw, 'AGENTS.md'), 'utf8')
+  if (back !== '# 规则\n第二行\n') return `内容被改了：${JSON.stringify(back)}`
+  if (existsSync(join(sw, 'AGENTS.md.off'))) return 'on 之后 .off 还在'
+  return true
+})
+check('开关：两边都不在时报 missing，不假装是"关着"', () => {
+  const sw = mkdtempSync(join(tmpdir(), 'sw2-'))
+  mkdirSync(join(sw, 'worklog'), { recursive: true })
+  const r = workflowStatus(join(sw, 'worklog'))
+  return r.enabled === false && r.missing === true ? true : JSON.stringify(r)
+})
+check('开关：重复 off / on 不报错、不改变结果', () => {
+  const sw = mkdtempSync(join(tmpdir(), 'sw3-'))
+  mkdirSync(join(sw, 'worklog'), { recursive: true })
+  writeFileSync(join(sw, 'AGENTS.md'), 'x\n')
+  const a = setWorkflow(join(sw, 'worklog'), false)
+  const b = setWorkflow(join(sw, 'worklog'), false)
+  const c = setWorkflow(join(sw, 'worklog'), true)
+  const d = setWorkflow(join(sw, 'worklog'), true)
+  return a.changed === true && b.changed === false && c.changed === true && d.changed === false && existsSync(join(sw, 'AGENTS.md'))
+    ? true
+    : JSON.stringify({ a: a.changed, b: b.changed, c: c.changed, d: d.changed })
 })
 
 rmSync(tmp, { recursive: true, force: true })
