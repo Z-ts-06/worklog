@@ -1,6 +1,0 @@
-[
-  {
-    "label": "空转",
-    "cmd": "node -e process.exit(0)"
-  }
-]
