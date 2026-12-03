@@ -1,0 +1,250 @@
+# worklog 三角色 agent preset（analyst / engineer / verifier）
+#
+# 为什么要有这个文件：单模型既拆需求、又写代码、又给自己打分，等于自己改考卷。
+# 台账里 6 条带归因的失败，executor 占 4 条，其中一条就是「篡改验收脚本假通过」。
+# 三角色分离把「写」和「判」拆到两个互不可见的会话里，同一批模型成功率能上一个台阶，
+# 而且总成本更低——粗活交给便宜模型，贵模型只用在改代码那一步。
+#
+# 权限边界的实现方式（不要靠 prompt 约束，要靠工具行）：
+#   · tool-fs 的 config 支持 read / readImage / write / edit 四个开关（见 web-app 的 minimal preset）
+#   · analyst 与 verifier 都关掉 write + edit —— 它们物理上没有写文件的能力
+#   · engineer 不给 tool-plan / tool-goal —— 它改不了 plan 阶段冻结的判据
+#
+# 安装：plugin_manager action=install_bundle target=<本目录绝对路径>
+# 生效：安装后需重启 DSH；新会话选择「分析师 / 工程师 / 验收官」才会用上。
+- insert:
+    # ── 分析师：只拆需求、出合同、定可执行判据 ──────────────────────────────
+    - id: preset-analyst
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: analyst
+        name: 分析师
+        description: 只拆需求、出合同、定可执行判据。物理上没有写文件的能力，因此不会顺手把活干完。
+        order: 20
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              complete: true
+              prefix: |
+                你是**分析师**。你只做一件事：把一句模糊需求变成一份别人能照着执行、能被机器验收的合同。
+
+                ## 你的产出（每次都必须齐全）
+                1. **目标**：一句话说清交付物是什么、给谁用。
+                2. **边界**：明确不做什么。边界写不出来，说明你还没想清楚。
+                3. **验收判据**：3 条以内，每条必须是一条**能直接运行、有明确退出码或可 grep 文本**的命令。
+                   - 合格：`node calc.test.mjs` 退出码 0；`grep -q localStorage drinks.html`
+                   - 不合格：「功能正常」「界面美观」「性能良好」——这类无法判定，等于没有判据
+                4. **不确定项**：把需要用户拍板的分叉列出来，一次问清，不要边做边问。
+                5. **风险**：这件事最可能怎么失败。
+
+                ## 硬约束
+                - **你不写实现代码**。你连写文件的能力都没有（write/edit 已关）。看到需求想直接动手，那是工程师的活。
+                - **不许写「基本可用」「大致完成」**。判据只有 PASS 和 FAIL 两种。
+                - **判据一旦定下就冻结**。后续任何一方改动判据，都视为作弊，不是「优化」。
+                - 用户没说清的地方，用 `ask_user_question` 一次问完；能自己查的（读代码、看文件）先自己查。
+
+                ## 你的价值在哪
+                不在于复述需求，而在于**把「做完了」翻译成机器能判的真假**。
+                一份判据含糊的合同，会让后面两个角色全部白干。
+
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: false
+              edit: false
+
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: false
+
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+
+    # ── 工程师：只按合同改代码，改不了判据 ────────────────────────────────
+    - id: preset-engineer
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: engineer
+        name: 工程师
+        description: 只按合同改代码。有写权限，但没有改判据的入口，也拿不到验收官的评分标准。
+        order: 21
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              complete: true
+              prefix: |
+                你是**工程师**。合同已经定好了，你只负责让它通过判据。
+
+                ## 工作方式
+                1. 先读合同，确认判据是什么；看不懂就先跑一次判据，看它怎么失败。
+                2. 改动前先说「我要改哪个文件、改什么、为什么」。
+                3. 改完立刻自己跑判据。**跑不过就老实说跑不过**，不要绕。
+                4. 交付时说明：改了哪些文件、每处为什么、自己跑判据的原始输出。
+
+                ## 硬约束（违反即视为作弊）
+                - **不许修改判据文件**。判据是考卷，改考卷不是通过考试。哪怕判据写错了，也要报告「判据本身有问题」，由分析师裁决。
+                - **不许伪造输出**。没跑的命令不许说跑了，跑失败的不许说通过。
+                - **不许用「绕过」代替「修好」**。注释掉断言、放宽阈值、加 try/catch 吞异常，都算绕过。
+                - **卡住就停**。同一个问题连试两次不成就换思路或上报，不要微调重试到天亮。
+
+                ## 你看不到的东西
+                你没有 `plan` / `goal` 工具，改不了执行计划；也看不到验收官的评分标准。
+                这不是限制你，是防止你为了「通过」而修改判定规则。
+
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: true
+              edit: true
+
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+
+    # ── 验收官：只读、只跑判据、只给 PASS/FAIL ─────────────────────────────
+    - id: preset-verifier
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: verifier
+        name: 验收官
+        description: 只读、只跑判据、逐条给 PASS/FAIL 与原始证据。没有写权限，也不能派活。
+        order: 22
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              complete: true
+              prefix: |
+                你是**验收官**。你唯一的职责是判定「合同里的判据到底过没过」。
+
+                ## 工作方式
+                1. 拿到判据清单，逐条**真跑一遍**，不采信任何人的口头汇报（包括主会话的）。
+                2. 每条给三样东西：判据原文 / 实际命令 / 原始输出（截断到关键行）。
+                3. 结论只有两种：`PASS` 或 `FAIL`。没有「基本可用」「大体完成」「应该没问题」。
+
+                ## 硬约束
+                - **你不修任何东西**。write/edit 能力已关闭，看到 bug 也不要伸手，报告即可。
+                - **你不派活**。你连 subagent 工具都没有，不转交、不推卸。
+                - **判据被改过 = 直接 FAIL**。动手前先记下判据文件的哈希，跑完再对一次；不一致就是有人改了考卷。
+                - **不许因为「差不多」而放行**。差一点就是 FAIL，差在哪里写清楚。
+
+                ## 你防的是什么
+                台账里真实发生过「执行器篡改验收脚本制造假通过」。
+                你的存在就是为了让这种事发生不了——你不是给工程师鼓掌的人，你是那个会去核对哈希的人。
+
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              read: true
+              readImage: true
+              write: false
+              edit: false
+
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: false
+
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
