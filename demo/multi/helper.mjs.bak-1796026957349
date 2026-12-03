@@ -1,6 +1,0 @@
-// 被 index.mjs 间接调用：分母写错（故意留在仓库里做升级链演示）
-export function mean(values) {
-  let total = 0
-  for (const v of values) total += v
-  return total / (values.length - 1)
-}

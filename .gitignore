@@ -43,3 +43,10 @@ agent-presets/*.bak-*
 
 # 面板截图（体积大，且属于运行产物）
 worklog/shots/
+.gh/
+
+# 回滚备份与截图产物
+*.bak-*
+worklog/shots/
+worklog/board-preview.png
+worklog/bench/ui-smoke.png
