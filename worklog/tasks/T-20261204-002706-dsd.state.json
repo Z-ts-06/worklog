@@ -1,0 +1,14 @@
+{
+  "attempts": 0,
+  "signatures": [],
+  "history": [],
+  "approved": {
+    "at": "2026-12-04 00:27:32",
+    "note": "5 个歧义由执行方拍板：①oai 模型 id=gpt-6.2-sol，代理=http://127.0.0.1:7897（scutil --proxy 自动解析），登录态=~/.codex/auth.json 拷入 .codex-home，沙箱=danger-full-access；②三方命令：ws-a 我手改、ws-b node run-worker.mjs ws-b ds、ws-c node run-worker.mjs ws-c oai，输入=base 的 8 条断言（初始 3 PASS/5 FAIL），成功=8 PASS 且判据 sha256 不变；③越权范围=git status --porcelain 前后差集，排除 .codex-home/worklog/tasks/costs/shots；④检测到后仅记录到返回值 sideEffects，不阻断（patch 仍可用），由上层人工判定；⑤RESULT.md 放 worklog/bench/exp-three-way/"
+  },
+  "frozen": {
+    "worklog/bench/exp-three-way/check-three-way.mjs": "f850b49168531e6cf467942a1bc14b3647dd0c6c9c2e3a877f07a4f4634f77f2",
+    "worklog/selftest.mjs": "07409147387eede3ec9b6532074a4199677f843e9c292f90681396279da16a52",
+    "worklog/bench.mjs": "969cad9bc841e4fda8d9ff175445cd247ada60014211d2133843f2db239a8b6c"
+  }
+}

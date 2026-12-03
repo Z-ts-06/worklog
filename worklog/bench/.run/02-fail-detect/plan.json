@@ -1,6 +1,0 @@
-[
-  {
-    "label": "跑求和测试",
-    "cmd": "node app/sum.test.mjs"
-  }
-]

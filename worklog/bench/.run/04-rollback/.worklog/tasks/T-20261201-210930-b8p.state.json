@@ -1,9 +1,0 @@
-{
-  "attempts": 0,
-  "signatures": [],
-  "history": [],
-  "frozen": {
-    "app/runner.mjs": "d2b887909f2089b7654806174bcda7e6be155b468888d9afd5afd1499dfaeb3c"
-  },
-  "journal": []
-}

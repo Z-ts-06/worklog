@@ -1,1 +1,0 @@
-{"note": "bench 覆盖", "files": [{"path": "app/x.mjs", "content": "export const v = 2\n"}]}

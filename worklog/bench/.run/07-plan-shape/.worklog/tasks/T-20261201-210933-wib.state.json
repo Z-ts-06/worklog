@@ -1,8 +1,0 @@
-{
-  "attempts": 1,
-  "signatures": [
-    "空转\nnode -e process.exit(<n>)\n<n>\nbash: -c: line <n>: syntax error near unexpected token `('\nbash: -c: line <n>: `node -e process.exit(<n>)'"
-  ],
-  "history": [],
-  "frozen": {}
-}

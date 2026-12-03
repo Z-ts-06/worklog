@@ -16,3 +16,30 @@ tmp/
 .env*
 credentials.y*ml
 *.credentials.y*ml
+
+# bench 隔离运行目录：每跑一次都变，属于产物不是源码
+worklog/bench/.run/
+worklog/bench/.gold/
+worklog/bench/last-*.json
+
+# 任务台账：含真实需求文字与失败记录，不入公开仓库
+# （只想备份：git add -f worklog/tasks/  或另建私有仓库）
+worklog/tasks/*.md
+worklog/tasks/*/
+
+# 发行包与打包产物（货，不在门口摆）
+dist/
+.stage/
+
+# 实验工位（临时，且可能残留登录态）
+worklog/bench/exp-three-way/ws-*/
+worklog/bench/.gold/
+
+# agent preset 的编辑器备份
+agent-presets/*.bak-*
+
+# 本地开关状态
+.worklog-switch.json
+
+# 面板截图（体积大，且属于运行产物）
+worklog/shots/
