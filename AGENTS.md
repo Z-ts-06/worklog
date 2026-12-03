@@ -1,7 +1,8 @@
 # 本项目工作约定（AGENTS.md · DSH 每次会话自动加载）
 
 > 这个文件就是"工作流的开关"：DSH 的 `dsh-agent-instructions` 会在每次请求前加载项目根 `AGENTS.md`。
-> 想关掉：删掉本文件或改名为 `AGENTS.md.off`。没有别的开关。
+> **开关命令**：`node worklog/run.mjs off`（改名成 AGENTS.md.off，下一轮起不再加载）/ `on`（改回来）/ `mode`（看现在开没开）。
+> 手动改名也一样有效，命令只是帮你记着"为什么关的"。关掉不影响台账和面板。
 
 ## 这是什么项目
 
@@ -36,7 +37,7 @@ node worklog/run.mjs report <id> --text "…"    # 中文交付报告
 
 查状态与善后：`status <id>` / `pending` / `resume <id>` / `rollback <id>` / `recall "症状"` / `cost` / `stats` / `board`
 
-**改完内核必须跑两条**：`node worklog/selftest.mjs`（81 项）+ `node worklog/bench.mjs`（9 条案例，基线见 `worklog/bench/baseline.json`）。bench 退出码 0 = 全部符合预期；它会自动对比上一轮，标出行为翻转与耗时变化。
+**改完内核必须跑两条**：`node worklog/selftest.mjs`（84 项）+ `node worklog/bench.mjs`（9 条案例，基线见 `worklog/bench/baseline.json`）。bench 退出码 0 = 全部符合预期；它会自动对比上一轮，标出行为翻转与耗时变化。
 
 ## 当前外部依赖状态（2026-12-01 实测，变了就更新这里）
 
@@ -46,25 +47,40 @@ node worklog/run.mjs report <id> --text "…"    # 中文交付报告
 | 方舟 `doubao-seed-2-1-lite-260915` | ✅ 200 可用，剩 495,876/500,000 | **当前分析师实际可用的模型** |
 | DeepSeek 官方 | ✅ 200（新 key 已写入 `~/.dsh/.credentials.yaml`） | `codex:ds` / `codex:dsflash` 可用 |
 | Codex CLI | ✅ 0.172.0，`codex exec --profile ds` 已跑通（4.28s 修好一个 bug） | `codex:ds` 是当前最强的工人后端 |
-| Codex 官方会员 | ⛔ 未登录（等 Plus） | `codex:oai` 暂不可用 |
+| Codex 官方会员 | ✅ 已登录（2026-12-04 实测，`codex:oai` 出过真补丁） | 可用，但每次调用必须凑齐四件套，见下 |
 | 体检命令 | `node worklog/ping-ark.mjs`（退出码 0=全通） | 每次改配置后先跑这个 |
 | 环境体检 | `node worklog/env-check.mjs`（`--fix` 加固） | 插件下载慢/装不上时先跑这个；registry 已切 npmmirror（7.7s → 0.36s） |
 
 **推论**：可用的组合是「lite 出合同 + codex:ds 改代码 + direct 档自处理」。`codex:ds` 的 `CODEX_HOME` 必须指到工作区并把 `~/.codex/*.toml` 一起拷进去，否则会静默回退到已限额的 pro（表现为 `Reconnecting 1/5…5/5`，不是网络问题）。
 
+### `codex:oai`（ChatGPT 会员）四件套 —— 缺一条就静默失败
+
+1. **模型 id 必须是 `gpt-6.2-sol`**。`gpt-5-codex` / `gpt-5.1-codex` / `gpt-5.2` / `gpt-5.2-codex` 全部报 `model is not supported when using Codex with a ChatGPT account`。改 `CODEX_OAI_MODEL` 环境变量即可。
+2. **必须注入代理**：`HTTPS_PROXY=http://127.0.0.1:7897`。codex 是 Rust 二进制，不读 macOS 系统代理；不注入就只会在 `Reconnecting 5/5` 后超时，看起来像"会员没生效"。`detectProxy()` 已自动从 `scutil --proxy` 解析。
+3. **`CODEX_HOME` 指到工作区 `.codex-home`，并拷 `auth.json`**。登录态在 `~/.codex/auth.json`；只拷 `*.toml` 会报 not logged in。
+4. **`--sandbox danger-full-access`**。`read-only` / `disk-full-read-access` 在 DSH 自己的 seatbelt 里起不来嵌套沙箱，codex 连源文件都读不到，只会回"沙箱启动失败"。
+
+**代价与风险**：一次读文件+出补丁约 96s / 2.5–3.4 万 tokens；且在 danger-full-access 下 codex **会一边回 patch 一边顺手改文件**（实测给 README 加了一行）。`proposeFixViaCodex` 现在用 git 前后对比把这类越权改动放进返回值的 `sideEffects` 字段——**非空就必须人工看一眼，别直接接受**。
+
 ## 目录地图
 
 | 路径 | 作用 |
 |---|---|
-| `worklog/run.mjs` | 唯一入口（25 个子命令） |
-| `worklog/lib/` | 16 个模块：contract/triage/guard/policy/executor/ticket/codex/route/quota/cost/memory/board/ledger/doubao/json5lite/engineer |
+| `worklog/run.mjs` | 唯一入口（28 个子命令，含 on/off/mode 总开关） |
+| `worklog/lib/` | 17 个模块：contract/triage/guard/policy/executor/ticket/codex/route/quota/cost/memory/board/ledger/doubao/json5lite/engineer/switch |
 | `worklog/tasks/` + `INDEX.md` | 任务台账（存量见 INDEX） |
-| `worklog/selftest.mjs` | 81 项自测，改任何代码后必须跑，不许低于 81 |
+| `worklog/selftest.mjs` | 84 项自测，改任何代码后必须跑，不许低于 84 |
+| `worklog/bootstrap.mjs` | 移植体检：换机器/换目录后先跑它（`--verify` 会真跑自测与基准尺）；只报告不安装 |
+| `移植说明.md` | 搬到另一台电脑的三步法、实测记录、还没做的四件事 |
+| `工作流移植方案.md` | 交付说明书：交付清单/三种部署形态/买家验收 6 条/教学大纲/定价结构/售后分级（打包后在包里叫 `SPEC.md`） |
+| `worklog/pack.mjs` | 打发行包：白名单挑文件、中文名转英文、凭证泄密体检（命中即 exit 1） |
 | `worklog/bench.mjs` + `worklog/bench/cases/` | 基准尺：9 条内核行为案例，改内核前后对比用 |
 | `阶段8-基准尺.md` | 基准尺的设计、案例来源、覆盖盲区 |
 | `worklog/costs.jsonl` | 成本账本 |
 | `审计报告-02-现状与路线.md` | 现状真相 + 六阶段路线 |
 | `阶段1-清单.md` | 当前阶段可执行清单 |
+| **`记忆-关键事实.md`** | **长期底稿：为什么这么定、踩过什么坑、可信基线数字。新会话先读这份，不要重新推导。** |
+| `agent-presets/` | 三角色 agent preset bundle（analyst / engineer / verifier），`plugin_manager install_bundle` 安装 |
 
 ## 不许做
 
