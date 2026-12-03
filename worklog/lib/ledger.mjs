@@ -32,7 +32,13 @@ function pathOf(id) {
   return join(TASKS, `${id}.md`)
 }
 
-const META_KEYS = ['需求', '模式', '风险', '创建', '当前', '确认', '分流依据']
+const META_KEYS = ['需求', '模式', '风险', '创建', '当前', '确认', '分流依据', '类型', '归因']
+
+/** 任务类型：real=真实需求，probe=故意探针（压力/故障注入测试，失败是预期）。 */
+export const KINDS = ['real', 'probe']
+
+/** 失败归因七选一。每一条都对应"该谁负责"，不是"哪里看起来不对"。 */
+export const CAUSES = ['analyst', 'planner', 'executor', 'verifier', 'tool', 'env', 'quota']
 
 /** 解析台账文件为 {meta, sections:{记录:[],合同:'',证据:[],报告:''}} */
 export function parseTask(text) {
@@ -61,7 +67,7 @@ export function parseTask(text) {
 }
 
 function serialize(id, meta, sections) {
-  const order = ['需求', '模式', '领域', '风险', '优先级', '创建', '当前', '确认', '尝试', '计划', '分流依据']
+  const order = ['需求', '模式', '领域', '类型', '风险', '优先级', '创建', '当前', '确认', '归因', '尝试', '计划', '分流依据']
   const out = [`# ${id}`, '']
   for (const key of order) if (meta[key] !== undefined) out.push(`${key}: ${meta[key]}`)
   for (const [name, body] of Object.entries(sections)) {
@@ -120,7 +126,7 @@ export function evidenceSummary(id) {
 }
 
 /** 新建任务。 */
-export function createTask({ text, mode, risk, triageReason, priority, domain }) {
+export function createTask({ text, mode, risk, triageReason, priority, domain, kind }) {
   const prio = priority ?? (risk === 'high' ? 'P0' : mode === 'full' ? 'P1' : 'P2')
   ensureDirs()
   const id = newTaskId()
@@ -129,6 +135,7 @@ export function createTask({ text, mode, risk, triageReason, priority, domain })
       需求: text.replace(/\s+/g, ' ').slice(0, 500),
       模式: mode,
       风险: risk,
+      类型: kind ?? 'real',
       ...(domain && domain !== 'general' ? { 领域: domain } : {}),
       优先级: prio,
       创建: now(),
@@ -219,12 +226,41 @@ export function listTasks() {
     .sort((a, b) => String(a.id).localeCompare(String(b.id)))
 }
 
+/**
+ * 按 类型(real/probe) 分轨统计终态结果。
+ * 成功率分母只算"已定终态"（COMPLETED + FAILED），不把 WAITING_APPROVAL 与进行中算成失败。
+ */
+export function kindStats() {
+  const rows = listTasks()
+  const blank = () => ({ total: 0, completed: 0, failed: 0, blocked: 0, running: 0, successRate: null })
+  const buckets = { real: blank(), probe: blank(), 未标注: blank() }
+  const causes = { real: {}, probe: {} }
+  for (const t of rows) {
+    const k = KINDS.includes(t.类型) ? t.类型 : '未标注'
+    const b = buckets[k]
+    b.total += 1
+    if (t.当前 === 'COMPLETED') b.completed += 1
+    else if (t.当前 === 'FAILED') {
+      b.failed += 1
+      const c = CAUSES.includes(t.归因) ? t.归因 : '未归因'
+      if (k === 'real' || k === 'probe') causes[k][c] = (causes[k][c] ?? 0) + 1
+      else causes.real[`${c}(未标注)`] = (causes.real[`${c}(未标注)`] ?? 0) + 1
+    } else if (t.当前 === 'WAITING_APPROVAL') b.blocked += 1
+    else b.running += 1
+  }
+  for (const b of Object.values(buckets)) {
+    const denom = b.completed + b.failed
+    b.successRate = denom === 0 ? null : Number((b.completed / denom).toFixed(3))
+  }
+  return { buckets, causes }
+}
+
 /** 重建总览表。 */
 export function updateIndex() {
   ensureDirs()
   const rows = listTasks()
-  const head = ['# 任务总览', '', `更新时间：${now()}　共 ${rows.length} 条`, '', '| 任务号 | 状态 | 优先级 | 领域 | 模式 | 风险 | 需求 |', '|---|---|---|---|---|---|---|']
-  const body = rows.map((r) => `| ${r.id} | ${r.当前 ?? '?'} | ${r.优先级 ?? 'P2'} | ${r.领域 ?? '通用'} | ${r.模式 ?? '?'} | ${r.风险 ?? '?'} | ${String(r.需求 ?? '').slice(0, 40)} |`)
+  const head = ['# 任务总览', '', `更新时间：${now()}　共 ${rows.length} 条`, '', '| 任务号 | 状态 | 类型 | 优先级 | 领域 | 模式 | 风险 | 需求 |', '|---|---|---|---|---|---|---|---|']
+  const body = rows.map((r) => `| ${r.id} | ${r.当前 ?? '?'} | ${r.类型 ?? '?'} | ${r.优先级 ?? 'P2'} | ${r.领域 ?? '通用'} | ${r.模式 ?? '?'} | ${r.风险 ?? '?'} | ${String(r.需求 ?? '').slice(0, 40)} |`)
   writeFileSync(INDEX, `${[...head, ...body].join('\n')}\n`)
   return INDEX
 }

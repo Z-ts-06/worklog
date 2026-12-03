@@ -518,6 +518,15 @@
       "elapsedMs": 2967,
       "usedExperiences": [],
       "at": "2026-12-01T12:59:02.799Z"
+    },
+    {
+      "taskId": "T-20261204-002706-dsd",
+      "demand": "codex:oai 会员后端打通：修 worklog/lib/codex.mjs 的模型 id/代理/登录态拷贝/沙箱四项，加越权改动检测；并做我 vs codex:ds vs codex:oai 三方对照实验，产出 RESULT.md",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 10937,
+      "usedExperiences": [],
+      "at": "2026-12-03T16:28:08.700Z"
     }
   ]
 }
