@@ -1,0 +1,12 @@
+{
+  "name": "@local/dsh-worklog-roles",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "worklog 三角色 agent preset：analyst / engineer / verifier",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
