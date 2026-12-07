@@ -1,0 +1,30 @@
+{
+  "name": "worklog",
+  "version": "1.3.0",
+  "private": true,
+  "description": "把一句自然语言需求变成一条有证据、可审计、能回滚的交付链（零依赖 Node 内核）",
+  "keywords": [
+    "workflow",
+    "audit",
+    "evidence",
+    "verification",
+    "agent",
+    "cli"
+  ],
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "worklog": "worklog/run.mjs"
+  },
+  "scripts": {
+    "setup": "node worklog/install.mjs",
+    "test": "node worklog/selftest.mjs",
+    "bench": "node worklog/bench.mjs",
+    "doctor": "node worklog/bootstrap.mjs",
+    "board": "node worklog/run.mjs board",
+    "pack": "node worklog/pack.mjs"
+  },
+  "dependencies": {}
+}

@@ -25,6 +25,8 @@ worklog/bench/last-*.json
 # 任务台账：含真实需求文字与失败记录，不入公开仓库
 # （只想备份：git add -f worklog/tasks/  或另建私有仓库）
 worklog/tasks/*.md
+worklog/tasks/*.json
+worklog/tasks/*.lock
 worklog/tasks/*/
 
 # 发行包与打包产物（货，不在门口摆）
@@ -50,3 +52,6 @@ worklog/shots/
 worklog/shots/
 worklog/board-preview.png
 worklog/bench/ui-smoke.png
+
+# 面试讲法稿（私货，不入公开仓库）
+怎么讲这套工作流.md

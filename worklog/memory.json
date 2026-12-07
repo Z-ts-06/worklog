@@ -527,6 +527,15 @@
       "elapsedMs": 10937,
       "usedExperiences": [],
       "at": "2026-12-03T16:28:08.700Z"
+    },
+    {
+      "taskId": "T-20261207-132043-au6",
+      "demand": "worklog v1.3.0 改良迭代：新增一键安装脚本 worklog/install.mjs（检查环境、建目录、写模板、跑自测、报结论，幂等可重复执行），补一个 package.json 让零依赖可被机器校验并作为版本单一来源，给 selftest 增加 install 的测试项，并把 README 与移植方案里「没有一键安装」的说法改掉",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 15928,
+      "usedExperiences": [],
+      "at": "2026-12-07T05:24:45.478Z"
     }
   ]
 }

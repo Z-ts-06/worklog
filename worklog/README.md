@@ -2,6 +2,16 @@
 
 零依赖、全 Node、不引 FastAPI/不建数据库。每条任务一个 Markdown 台账，状态机强校验，高危先拦，合同不过不执行。
 
+## 零、装（一条命令）
+
+```bash
+node worklog/install.mjs          # 检查环境 → 建目录 → 写模板 → 跑自测 → 报结论
+node worklog/install.mjs --check  # 只看要做什么，不改任何文件
+```
+
+幂等：已经装好的目录再跑一次，什么都（动作：无）。不覆盖你改过的 `AGENTS.md`。
+版本号的唯一真相是 `pack.mjs` 里的 `VERSION`，`package.json` 由安装脚本按它生成。
+
 ## 一、文件构成
 
 | 文件 | 作用 |
@@ -19,7 +29,9 @@
 | `lib/policy.mjs` | 权限分级：命令级 read/write/danger，硬拒 8 条 + 需审批 9 类 |
 | `lib/ledger.mjs` | 台账读写：`tasks/<任务号>.md` + `INDEX.md`，原子写、按段插入 |
 | `lib/doubao.mjs` | 豆包（火山方舟 Ark）客户端 + 中文需求分析师提示词 |
-| `selftest.mjs` | 62 项自测，秒级，不联网 |
+| `install.mjs` | **一键安装**：体检 → 建目录 → 写模板 → 补 .gitignore → 跑自测 → 报结论（幂等；`--check` 只看不做） |
+| `lib/install.mjs` | 安装的纯逻辑：体检项、`.gitignore` 规则块、`AGENTS.md`/`package.json` 模板、动作计划（不碰磁盘，可被自测直接测） |
+| `selftest.mjs` | 90 项自测，秒级，不联网 |
 | `seed-experiences.mjs` | 把前三阶段真踩过的 4 个坑灌进经验库（带任务号证据） |
 | `tasks/` `INDEX.md` | 台账与总览 |
 

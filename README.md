@@ -2,12 +2,13 @@
 
 **把一句自然语言需求，变成一条有证据、可审计、能回滚的交付链。**
 
-![selftest](https://img.shields.io/badge/selftest-84%20passed-brightgreen)
+![selftest](https://img.shields.io/badge/selftest-90%20passed-brightgreen)
 ![bench](https://img.shields.io/badge/bench-9%2F9-blue)
-![loc](https://img.shields.io/badge/LOC-5%2C526-informational)
+![loc](https://img.shields.io/badge/LOC-5%2C978-informational)
+![install](https://img.shields.io/badge/install-1%20command-blueviolet)
 ![deps](https://img.shields.io/badge/dependencies-0-success)
 
-> 零依赖 Node 内核，5,526 行手写代码，不常驻、不监听端口、不引入数据库。
+> 零依赖 Node 内核，5,978 行手写代码，不常驻、不监听端口、不引入数据库。
 > 它做的事只有一件：**让"做完了"这句话可被验证。**
 
 ---
@@ -113,7 +114,8 @@ node worklog/run.mjs report T-2026… --text "…"             # 中文交付报
 维护与观测：
 
 ```bash
-node worklog/selftest.mjs    # 84 项自测
+node worklog/install.mjs     # 一键安装（体检 → 建目录 → 写模板 → 自测）
+node worklog/selftest.mjs    # 90 项自测
 node worklog/bench.mjs       # 9 条基准尺，7 秒出结果
 node worklog/bootstrap.mjs   # 移植体检（换机器先跑这个）
 node worklog/run.mjs board   # 中文实时看板
@@ -149,10 +151,10 @@ node worklog/run.mjs board   # 中文实时看板
 
 | 指标 | 数字 | 命令 |
 |---|---|---|
-| 内核自测 | 84 项全过 | `node worklog/selftest.mjs` |
+| 内核自测 | 90 项全过 | `node worklog/selftest.mjs` |
 | 基准尺 | 9/9，7.3s | `node worklog/bench.mjs` |
-| 真实任务台账 | 37 条，成功率 81.8% | `node worklog/run.mjs stats` |
-| 代码量 | 5,526 行，0 依赖 | `find worklog -name '*.mjs' \| xargs wc -l` |
+| 真实任务台账 | 38 条真实任务，成功率 82.4%（探针 11 条不计） | `node worklog/run.mjs stats` |
+| 代码量 | 5,978 行，0 依赖 | `find worklog -name '*.mjs' \| xargs wc -l` |
 
 三方模型对照实验（同一 bug，8 条判据）：
 
@@ -169,12 +171,12 @@ node worklog/run.mjs board   # 中文实时看板
 ## 快速开始
 
 ```bash
-# 1. 体检（不需要 API Key）
-node worklog/bootstrap.mjs
+# 1. 装（一条命令：体检 → 建目录 → 写模板 → 跑自测；幂等，不覆盖你改过的 AGENTS.md）
+node worklog/install.mjs          # --check 只看要做什么，--verify 再跑基准尺
 
-# 2. 自测
-node worklog/selftest.mjs    # 期望：通过 84 项
-node worklog/bench.mjs       # 期望：9/9
+# 2. 自己复核一遍（不需要 API Key、不联网）
+node worklog/selftest.mjs         # 期望：通过 90 项
+node worklog/bench.mjs            # 期望：9/9
 
 # 3. 跑一条最简单的
 node worklog/run.mjs new "算一下 12 乘 12"
@@ -189,7 +191,8 @@ node worklog/run.mjs new "算一下 12 乘 12"
 ```
 worklog/
 ├── run.mjs              唯一入口（28 个子命令）
-├── lib/                 17 个模块
+├── install.mjs          一键安装（幂等，装完自动自测）
+├── lib/                 18 个模块
 │   ├── triage.mjs       分流：direct / lite / full
 │   ├── contract.mjs     合同生成与校验
 │   ├── policy.mjs       三档权限（自动 / 确认 / 授权）
@@ -197,8 +200,9 @@ worklog/
 │   ├── ticket.mjs       失败工单
 │   ├── codex.mjs        三个工人后端（豆包 / DeepSeek / ChatGPT）
 │   ├── ledger.mjs       台账与归因
-│   └── switch.mjs       总开关
-├── selftest.mjs         84 项
+│   ├── switch.mjs       总开关
+│   └── install.mjs      安装的纯逻辑（体检项/模板/动作计划，不碰磁盘）
+├── selftest.mjs         90 项
 ├── bench.mjs            9 条基准
 └── tasks/               任务台账（**不入库**：含真实需求与失败记录）
 ```
@@ -210,7 +214,7 @@ worklog/
 诚实列出来，因为它们决定了这套东西的适用边界：
 
 - **没有多用户**：两人同时用会覆盖台账
-- **没有一键安装**：现在 4 步手动
+- **一键安装只在 macOS 实测**：Linux 理论可跑，Windows 没跑过
 - **Windows 未实测**：代理检测有分支但没跑过
 - **不是常驻服务**：没有后台进程，不监听端口
 - **模型能力不保证**：它管的是流程，不是模型有多聪明

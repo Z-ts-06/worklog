@@ -82,6 +82,21 @@ node worklog/run.mjs report <id> --text "…"    # 中文交付报告
 | **`记忆-关键事实.md`** | **长期底稿：为什么这么定、踩过什么坑、可信基线数字。新会话先读这份，不要重新推导。** |
 | `agent-presets/` | 三角色 agent preset bundle（analyst / engineer / verifier），`plugin_manager install_bundle` 安装 |
 
+## 往公开仓库推之前（2026-12-04 的教训）
+
+**只看 `git status` 不够。** 未跟踪文件会被 .gitignore 挡住，但**已在基线 commit 里的东西 gitignore 管不了**。
+
+推之前必须做三步全量审计：
+
+```bash
+git ls-files | grep -iE '\.bak-|auth\.json|credential|token|\.env|secret'   # 备份与凭证
+git ls-files | grep -E '\.(png|jpg|gif)$'                                    # 截图（可能含真实需求文字）
+git ls-files | grep 'worklog/tasks/T-'                                        # 台账（含真实需求与失败记录）
+```
+
+命中就用 `git rm --cached` 移出跟踪（本地文件保留），再补 .gitignore。
+**先推后查等于已经泄出去了**，撤回要走 force push，代价大得多。
+
 ## 不许做
 
 - 不许为了"看起来在跑"而跳过 `evidence` 或手写 `COMPLETED`。

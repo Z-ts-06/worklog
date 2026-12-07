@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 
 const WORKLOG = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(WORKLOG, '..')
-const VERSION = '1.2.0'
+const VERSION = '1.3.0'
 const argv = process.argv.slice(2)
 
 const outArg = argv[argv.indexOf('--out') + 1]
@@ -26,15 +26,20 @@ const outFile = path.resolve(outArg && !outArg.startsWith('--') ? outArg : path.
 
 // 要带的（白名单，比黑名单安全：新文件默认不带，不会误传）
 const INCLUDE = [
+  'README.md',
   'AGENTS.md',
+  'docs/board-header.png',
   '移植说明.md',
   '工作流移植方案.md',
   '记忆-关键事实.md',
+  'package.json',
+  'worklog/README.md',
   'worklog/run.mjs',
   'worklog/selftest.mjs',
   'worklog/bench.mjs',
   'worklog/bench-gold.mjs',
   'worklog/bootstrap.mjs',
+  'worklog/install.mjs',
   'worklog/pack.mjs',
   'worklog/serve.mjs',
   'worklog/ping-ark.mjs',

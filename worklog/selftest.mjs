@@ -25,6 +25,7 @@ import { arkKey, codexAvailable, codexOaiReady, deepseekKey, ensureOaiProfile, p
 import { clearCooldown, cooldownLeft, markArkQuota, markCooldown, substituteBackend } from './lib/quota.mjs'
 import { createTask, runnableQueue, listTasks, readTask, evidenceSummary } from './lib/ledger.mjs'
 import { setWorkflow, workflowStatus } from './lib/switch.mjs'
+import { GITIGNORE_LINES, REQUIRED_FILES, assess, checkFiles, checkNode, checkPackageJson, planInstall } from './lib/install.mjs'
 
 let pass = 0
 let fail = 0
@@ -540,6 +541,60 @@ check('开关：重复 off / on 不报错、不改变结果', () => {
   return a.changed === true && b.changed === false && c.changed === true && d.changed === false && existsSync(join(sw, 'AGENTS.md'))
     ? true
     : JSON.stringify({ a: a.changed, b: b.changed, c: c.changed, d: d.changed })
+})
+
+console.log('\n[15] 一键安装（v1.3.0）')
+check('Node 版本闸门：20 不满足、22 满足', () => {
+  const low = checkNode('20.11.0')
+  const high = checkNode('22.0.0')
+  const vhigh = checkNode('v26.13.0')
+  return low.level === 'fail' && low.how && high.level === 'ok' && vhigh.level === 'ok'
+    ? true
+    : JSON.stringify({ low: low.level, high: high.level, vhigh: vhigh.level })
+})
+check('缺核心文件时体检判致命，齐全时判 ok', () => {
+  const all = new Set(REQUIRED_FILES.map(([rel]) => rel))
+  const empty = assess({ nodeVersion: '22.0.0', has: () => false, writable: true, inGit: true })
+  const full = assess({ nodeVersion: '22.0.0', has: (rel) => all.has(rel), writable: true, inGit: true })
+  return empty.ok === false && empty.fatal === 1 && full.ok === true && full.fatal === 0
+    ? true
+    : JSON.stringify({ empty: { ok: empty.ok, fatal: empty.fatal }, full: { ok: full.ok, fatal: full.fatal } })
+})
+check('空目录下单：要建目录也要写 AGENTS.md 模板', () => {
+  const actions = planInstall({ has: () => false, readText: () => '' })
+  const dirs = actions.filter((a) => a.kind === 'mkdir').map((a) => a.path)
+  const writes = actions.filter((a) => a.kind === 'write').map((a) => a.path)
+  const appends = actions.filter((a) => a.kind === 'append').map((a) => a.path)
+  return dirs.includes('worklog/tasks') && dirs.includes('worklog/bench/.run') && writes.includes('AGENTS.md') && appends.includes('.gitignore')
+    ? true
+    : JSON.stringify({ dirs, writes, appends })
+})
+check('已装好后再算：不再写 AGENTS.md（幂等，不覆盖用户规则）', () => {
+  const gitignore = `${GITIGNORE_LINES.join('\n')}\n`
+  const has = (rel) => ['AGENTS.md', '.gitignore', 'package.json', 'worklog/tasks', 'worklog/bench/.run'].includes(rel)
+  const actions = planInstall({ has, readText: () => gitignore })
+  const writes = actions.filter((a) => a.kind === 'write')
+  const appends = actions.filter((a) => a.kind === 'append')
+  return writes.length === 0 && appends.length === 0 ? true : JSON.stringify({ writes: writes.map((a) => a.path), appends: appends.map((a) => a.path) })
+})
+check('.gitignore 只补缺少的行（不重复追加已有规则）', () => {
+  const existing = 'node_modules/\nworklog/tasks/*.md\n'
+  const actions = planInstall({ has: (rel) => rel === '.gitignore', readText: () => existing })
+  const append = actions.find((a) => a.kind === 'append')
+  if (!append) return '应该还要补几行'
+  const lines = append.lines
+  return lines.includes('worklog/bench/.run/') && !lines.includes('worklog/tasks/*.md')
+    ? true
+    : JSON.stringify(lines)
+})
+check('package.json：零依赖、engines≥22、版本与 pack.mjs 一致', () => {
+  const pkgPath = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'package.json')
+  if (!existsSync(pkgPath)) return '没有 package.json（项目简介里那句 cat package.json 会跑不通）'
+  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+  const packSrc = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'pack.mjs'), 'utf8')
+  const m = packSrc.match(/const VERSION = '([^']+)'/)
+  const r = checkPackageJson(pkg, { packVersion: m ? m[1] : null })
+  return r.ok ? true : r.problems.join('；')
 })
 
 rmSync(tmp, { recursive: true, force: true })
