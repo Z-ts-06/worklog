@@ -17,21 +17,21 @@
 
 ```mermaid
 flowchart LR
-    A[自然语言需求] --> B{分流 Triage}
-    B -->|direct 档<br/>简单问答| C[主控直接答<br/>0 次模型调用]
-    B -->|full 档<br/>工程任务| D[生成任务合同<br/>JSON]
-    D --> E{风险评估}
-    E -->|高危：删除/覆盖/密钥/外发| F[WAITING_APPROVAL<br/>等人批]
-    E -->|低危| G[登记执行计划<br/>冻结判据 sha256]
-    G --> H[执行]
-    H --> I{失败？}
-    I -->|是| J[开工单 + 归因<br/>指派工人修复<br/>上限 3 轮]
+    A["自然语言需求"] --> B{"分流 Triage"}
+    B -->|"direct 档"| C["主控直接答<br>0 次模型调用"]
+    B -->|"full 档"| D["生成任务合同 JSON"]
+    D --> E{"风险评估"}
+    E -->|"高危"| F["WAITING_APPROVAL<br>等人批"]
+    E -->|"低危"| G["登记计划<br>冻结判据 sha256"]
+    G --> H["执行"]
+    H --> I{"失败？"}
+    I -->|"是"| J["开工单归因<br>工人修复 上限 3 轮"]
     J --> H
-    I -->|否| K[收集证据]
-    K --> L{证据全 PASS？}
-    L -->|否| M[判 FAILED<br/>不许说完成]
-    L -->|是| N[REVIEWING → COMPLETED]
-    N --> O[写经验库<br/>recall 可检索]
+    I -->|"否"| K["收集证据"]
+    K --> L{"证据全 PASS？"}
+    L -->|"否"| M["判 FAILED<br>不许说完成"]
+    L -->|"是"| N["REVIEWING → COMPLETED"]
+    N --> O["写经验库<br>recall 可检索"]
 ```
 
 **六个不可跳过的状态**：`PENDING → ANALYZING → PLANNING → RUNNING → REVIEWING → COMPLETED`
