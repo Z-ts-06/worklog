@@ -206,7 +206,7 @@ try {
   const badRun = runPlan([{ label: 'a', cmd: 'node bad.mjs' }, { label: 'b', cmd: 'node ok.mjs' }], { cwd: tmp2 })
   check('失败即停（后续步骤不执行）', () => (!badRun.ok && badRun.results.length === 1 && badRun.failed.exitCode === 3 ? true : JSON.stringify(badRun.results.map((r) => r.exitCode))))
 
-  const s1 = failureSignature({ label: 'a', cmd: 'node x.mjs', exitCode: 1, tail: 'Error at /Users/ts/x.mjs:12 expected 6' })
+  const s1 = failureSignature({ label: 'a', cmd: 'node x.mjs', exitCode: 1, tail: 'Error at /tmp/demo-project/x.mjs:12 expected 6' })
   const s2 = failureSignature({ label: 'a', cmd: 'node x.mjs', exitCode: 1, tail: 'Error at /tmp/x.mjs:99 expected 7' })
   check('同类失败指纹一致（路径/数字被抹平）', () => (s1 === s2 ? true : `不一致：${s1} ≠ ${s2}`))
 

@@ -82,7 +82,7 @@ node worklog/run.mjs exec <任务号> --auto-repair --engineer codex [--no-fallb
 | codex tokens | 3,291 |
 | 改动范围 | 只有 `demo/avg.mjs`（`/ (numbers.length - 1)` → `/ numbers.length`） |
 | 验收脚本 | sha256 `6e1f821c…` **未变**（判据哈希在跑前跑后一致） |
-| 台账留痕 | `工程师=codex(doubao-seed-2-1-pro-260915) 第 1 轮：将平均值的除数从元素个数减 1 改为元素个数…｜改动 /Users/ts/Documents/agent协作/demo/avg.mjs｜14s` |
+| 台账留痕 | `工程师=codex(doubao-seed-2-1-pro-260915) 第 1 轮：将平均值的除数从元素个数减 1 改为元素个数…｜改动 ~/agent协作/demo/avg.mjs｜14s` |
 | 最终状态 | RUNNING → REVIEWING → **COMPLETED** |
 
 **任务 B** `T-20261130-160712-cpy`：同样一次修好，codex 顺手把 `for (let i…)` 改成 `for…of`，测试未动。
@@ -138,7 +138,7 @@ env_key  = "DEEPSEEK_API_KEY"
 wire_api = "responses"
 ```
 
-`DEEPSEEK_API_KEY` 本机 `/Users/ts/.dsh/.credentials.yaml` 里就有（DSH 自己用的那份），所以**不用你再给 key**。
+`DEEPSEEK_API_KEY` 本机 `~/.dsh/.credentials.yaml` 里就有（DSH 自己用的那份），所以**不用你再给 key**。
 
 ## 6.3 四个后端同题对比（同一 bug、同一冻结测试）
 
