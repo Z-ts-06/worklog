@@ -15,7 +15,7 @@
 
 1. **非 `direct` 档任务，必须走 `worklog/run.mjs`**，不许在会话里"直接干完就算交付"。
 2. **`direct` 档（简单问答/算术/单步操作）不许调用任何外部模型**，省时省钱。
-3. **没有证据不许说完成**：进 `COMPLETED` 前必须有 `evidence` 且最后一条 PASS。
+3. **没有证据不许说完成**：进 `COMPLETED` 前必须有 `evidence` 且最后一条 PASS；最后通过的证据须与当前工作区指纹一致（改源码后旧证据失效，必须重跑；只写台账/日志不失效）。
 4. **不许改判据**：`plan` 时冻结的测试文件、验收脚本被改过 → 直接 FAILED，不算修好。
 5. **不许跳状态**：`RUNNING → COMPLETED` 非法，必须先 `REVIEWING`。
 6. **高危动作先停**：删除/覆盖/密钥/外发/花钱/提权/批量 → 落 `WAITING_APPROVAL`，等人批。
@@ -35,9 +35,11 @@ node worklog/run.mjs report <id> --text "…"    # 中文交付报告
 
 证据命令带 `&&`/`|` 这类运算符时必须加 `--shell`：`node worklog/run.mjs evidence <id> "标签" -- --shell "cmd1 && cmd2"`（不加会被拦下并提示，不会被当成程序名）。
 
+**需要隔离或准备开 PR 时**（v1.4.0）：`worktree create <id> [--base rev]` 创建独立目录 `.worktrees/<id>` + 分支 `worklog/<id>`，之后 `plan/exec/evidence/verify/repair/deliver/rollback` 都自动在该任务工作区执行；`worktree status <id>` 看脏状态；`worktree remove <id> [--force]` 脏工作区先拒绝，移除后保留分支。`pr <id> [--base main]` 只写 `worklog/tasks/<id>.PR.md`（What/Why/How tested/Risks），**不自动提交、推送、合并、删分支**。`drain --parallel >1` 要求每个任务先有独立 worktree。推送前可跑 `node worklog/run.mjs audit`（零依赖检查已跟踪文件中的凭证/备份/台账/截图，不回显密钥；人工确认项可登记在 `worklog/audit-allowlist.json`，只按 path+type 放行）。
+
 查状态与善后：`status <id>` / `pending` / `resume <id>` / `rollback <id>` / `recall "症状"` / `cost` / `stats` / `board`
 
-**改完内核必须跑两条**：`node worklog/selftest.mjs`（84 项）+ `node worklog/bench.mjs`（9 条案例，基线见 `worklog/bench/baseline.json`）。bench 退出码 0 = 全部符合预期；它会自动对比上一轮，标出行为翻转与耗时变化。
+**改完内核必须跑两条**：`node worklog/selftest.mjs`（99 项）+ `node worklog/bench.mjs`（10 条案例，含 `10-stale-evidence` 证据过期回归；基线见 `worklog/bench/baseline.json`）。bench 退出码 0 = 全部符合预期；它会自动对比上一轮，标出行为翻转与耗时变化。
 
 ## 当前外部依赖状态（2026-12-01 实测，变了就更新这里）
 
@@ -66,15 +68,15 @@ node worklog/run.mjs report <id> --text "…"    # 中文交付报告
 
 | 路径 | 作用 |
 |---|---|
-| `worklog/run.mjs` | 唯一入口（28 个子命令，含 on/off/mode 总开关） |
-| `worklog/lib/` | 17 个模块：contract/triage/guard/policy/executor/ticket/codex/route/quota/cost/memory/board/ledger/doubao/json5lite/engineer/switch |
+| `worklog/run.mjs` | 唯一入口（子命令见 help，含 on/off/mode 总开关及 worktree/pr/audit） |
+| `worklog/lib/` | 21 个模块：contract/triage/guard/policy/executor/ticket/codex/route/quota/cost/memory/board/ledger/doubao/json5lite/engineer/switch/freshness/worktree/audit/install |
 | `worklog/tasks/` + `INDEX.md` | 任务台账（存量见 INDEX） |
-| `worklog/selftest.mjs` | 84 项自测，改任何代码后必须跑，不许低于 84 |
+| `worklog/selftest.mjs` | 99 项自测，改任何代码后必须跑，不许低于 99 |
 | `worklog/bootstrap.mjs` | 移植体检：换机器/换目录后先跑它（`--verify` 会真跑自测与基准尺）；只报告不安装 |
 | `移植说明.md` | 搬到另一台电脑的三步法、实测记录、还没做的四件事 |
 | `工作流移植方案.md` | 交付说明书：交付清单/三种部署形态/买家验收 6 条/教学大纲/定价结构/售后分级（打包后在包里叫 `SPEC.md`） |
 | `worklog/pack.mjs` | 打发行包：白名单挑文件、中文名转英文、凭证泄密体检（命中即 exit 1） |
-| `worklog/bench.mjs` + `worklog/bench/cases/` | 基准尺：9 条内核行为案例，改内核前后对比用 |
+| `worklog/bench.mjs` + `worklog/bench/cases/` | 基准尺：10 条内核行为案例，改内核前后对比用 |
 | `阶段8-基准尺.md` | 基准尺的设计、案例来源、覆盖盲区 |
 | `worklog/costs.jsonl` | 成本账本 |
 | `审计报告-02-现状与路线.md` | 现状真相 + 六阶段路线 |

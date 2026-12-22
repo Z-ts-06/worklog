@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 
 const WORKLOG = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(WORKLOG, '..')
-const VERSION = '1.3.0'
+const VERSION = '1.4.0'
 const argv = process.argv.slice(2)
 
 const outArg = argv[argv.indexOf('--out') + 1]
@@ -44,6 +44,7 @@ const INCLUDE = [
   'worklog/serve.mjs',
   'worklog/ping-ark.mjs',
   'worklog/env-check.mjs',
+  'worklog/audit-allowlist.json',
   'worklog/backfill-kind.mjs',
   'worklog/seed-experiences.mjs',
   'worklog/lib',

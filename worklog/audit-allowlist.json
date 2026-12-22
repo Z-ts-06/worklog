@@ -1,0 +1,9 @@
+{
+  "allow": [
+    {
+      "path": "docs/board-header.png",
+      "type": "screenshot",
+      "reason": "README 公开展示图，已人工查看：仅聚合计数，无任务明细、凭证或个人数据"
+    }
+  ]
+}

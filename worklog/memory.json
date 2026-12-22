@@ -536,6 +536,24 @@
       "elapsedMs": 15928,
       "usedExperiences": [],
       "at": "2026-12-07T05:24:45.478Z"
+    },
+    {
+      "taskId": "T-20261222-075845-1ky",
+      "demand": "升级 worklog v1.4.0：按任务 git worktree 隔离、证据新鲜度闸门、PR 草稿与推送前隐私审计",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 10664,
+      "usedExperiences": [],
+      "at": "2026-12-22T00:03:31.993Z"
+    },
+    {
+      "taskId": "T-20261222-075845-1ky",
+      "demand": "升级 worklog v1.4.0：按任务 git worktree 隔离、证据新鲜度闸门、PR 草稿与推送前隐私审计",
+      "attempts": 0,
+      "passed": true,
+      "elapsedMs": 10628,
+      "usedExperiences": [],
+      "at": "2026-12-22T00:04:17.352Z"
     }
   ]
 }

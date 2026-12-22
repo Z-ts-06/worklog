@@ -1,6 +1,6 @@
 # 经验库（自动生成，别手改；要改就改 memory.json 或走 run.mjs learn）
 
-条目：8　战绩：31
+条目：8　战绩：33
 
 ## EXP-001　pitfall　用上 13 次
 - 症状：验收脚本被改（工程师改了 test/判据文件让检查通过）｜AssertionError 消失但功能仍错
@@ -98,3 +98,4 @@ failed <n>
 | 全链路复核：divide 应为除法（冷却期，auto） | 2 | 1 | 1 | 3448ms | 71ms | 否 |
 | 修 demo/calc 的 divide 应为除法（用豆包 lite 走通全链路 | 2 | 2 | 2 | 23529ms | 85ms | 否 |
 | 修 demo/calc 的 divide 应为除法（codex:ds 真实工人验 | 2 | 1 | 1 | 4208ms | 73ms | 否 |
+| 升级 worklog v1.4.0：按任务 git worktree 隔离、证据 | 2 | 0 | 0 | 10664ms | 10628ms | 否 |

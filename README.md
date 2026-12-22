@@ -1,14 +1,14 @@
 # worklog
 
-**把一句自然语言需求，变成一条有证据、可审计、能回滚的交付链。**
+**把一句自然语言需求，变成一条有证据、可审计、能回滚的交付链。** · v1.4.0
 
-![selftest](https://img.shields.io/badge/selftest-90%20passed-brightgreen)
-![bench](https://img.shields.io/badge/bench-9%2F9-blue)
-![loc](https://img.shields.io/badge/LOC-5%2C978-informational)
+![selftest](https://img.shields.io/badge/selftest-99%20passed-brightgreen)
+![bench](https://img.shields.io/badge/bench-10%2F10-blue)
+![loc](https://img.shields.io/badge/LOC-6%2C916-informational)
 ![install](https://img.shields.io/badge/install-1%20command-blueviolet)
 ![deps](https://img.shields.io/badge/dependencies-0-success)
 
-> 零依赖 Node 内核，5,978 行手写代码，不常驻、不监听端口、不引入数据库。
+> 零依赖 Node 内核，6,916 行手写代码（含内核、测试与基准），不常驻、不监听端口、不引入数据库。
 > 它做的事只有一件：**让"做完了"这句话可被验证。**
 
 ---
@@ -111,19 +111,31 @@ node worklog/run.mjs verify T-2026…                        # 证据全 PASS �
 node worklog/run.mjs report T-2026… --text "…"             # 中文交付报告
 ```
 
+从「能跑」走到「敢交付」的护栏：
+
+```bash
+node worklog/run.mjs worktree create T-2026…              # 独立分支 + 独立目录，隔离执行
+node worklog/run.mjs worktree status T-2026…              # 看工作区与未提交改动
+node worklog/run.mjs worktree remove T-2026… [--force]    # 脏工作区先拒绝；保留分支
+node worklog/run.mjs pr T-2026… --base main               # 生成可审查 PR 草稿，不自动提交/推送
+node worklog/run.mjs audit                                # 推送前查凭证/台账/截图；不回显密钥
+```
+
+每条通过证据会绑定工作区内容指纹。之后源码再变，旧 PASS 自动失效；只写台账、经验库或日志不会让证据变旧。`worktree` 隔离工作目录，分支隔离提交历史，命中“新改动”不等于“新证据”。
+
 维护与观测：
 
 ```bash
 node worklog/install.mjs     # 一键安装（体检 → 建目录 → 写模板 → 自测）
-node worklog/selftest.mjs    # 90 项自测
-node worklog/bench.mjs       # 9 条基准尺，7 秒出结果
+node worklog/selftest.mjs    # 99 项自测
+node worklog/bench.mjs       # 10 条基准尺，约 7 秒出结果
 node worklog/bootstrap.mjs   # 移植体检（换机器先跑这个）
 node worklog/run.mjs board   # 中文实时看板
 ```
 
 ---
 
-## 三个设计取舍（为什么"不做什么"更难）
+## 四个设计取舍（为什么"不做什么"更难）
 
 ### 不引入数据库
 
@@ -145,16 +157,20 @@ node worklog/run.mjs board   # 中文实时看板
 
 理由：改考卷比答错更常见，也更难发现。
 
+### 不让过期的证据放行
+
+进入验收前，把最后一次通过证据的工作区指纹与当前源码比对。改代码后没重跑、或重跑后仍失败，都不放行；验收计划一改，旧回执立即清空。理由：昨天的 PASS 只能证明昨天的代码。
+
 ---
 
 ## 可验证的数据
 
 | 指标 | 数字 | 命令 |
 |---|---|---|
-| 内核自测 | 90 项全过 | `node worklog/selftest.mjs` |
-| 基准尺 | 9/9，7.3s | `node worklog/bench.mjs` |
+| 内核自测 | 99 项全过 | `node worklog/selftest.mjs` |
+| 基准尺 | 10/10，6.7s | `node worklog/bench.mjs` |
 | 真实任务台账 | 38 条真实任务，成功率 82.4%（探针 11 条不计） | `node worklog/run.mjs stats` |
-| 代码量 | 5,978 行，0 依赖 | `find worklog -name '*.mjs' \| xargs wc -l` |
+| 代码量 | 6,916 行（含测试/基准），0 依赖 | `find worklog -name '*.mjs' \| xargs wc -l` |
 
 三方模型对照实验（同一 bug，8 条判据）：
 
@@ -175,8 +191,8 @@ node worklog/run.mjs board   # 中文实时看板
 node worklog/install.mjs          # --check 只看要做什么，--verify 再跑基准尺
 
 # 2. 自己复核一遍（不需要 API Key、不联网）
-node worklog/selftest.mjs         # 期望：通过 90 项
-node worklog/bench.mjs            # 期望：9/9
+node worklog/selftest.mjs         # 期望：通过 99 项
+node worklog/bench.mjs            # 期望：10/10
 
 # 3. 跑一条最简单的
 node worklog/run.mjs new "算一下 12 乘 12"
@@ -190,9 +206,9 @@ node worklog/run.mjs new "算一下 12 乘 12"
 
 ```
 worklog/
-├── run.mjs              唯一入口（28 个子命令）
+├── run.mjs              唯一入口（含 worktree / pr / audit）
 ├── install.mjs          一键安装（幂等，装完自动自测）
-├── lib/                 18 个模块
+├── lib/                 21 个模块
 │   ├── triage.mjs       分流：direct / lite / full
 │   ├── contract.mjs     合同生成与校验
 │   ├── policy.mjs       三档权限（自动 / 确认 / 授权）
@@ -201,9 +217,12 @@ worklog/
 │   ├── codex.mjs        三个工人后端（豆包 / DeepSeek / ChatGPT）
 │   ├── ledger.mjs       台账与归因
 │   ├── switch.mjs       总开关
+│   ├── freshness.mjs    工作区内容指纹 + 证据新鲜度门禁
+│   ├── worktree.mjs     独立工作目录、清理保护、PR 草稿
+│   ├── audit.mjs        推送前审计（凭证/台账/截图）
 │   └── install.mjs      安装的纯逻辑（体检项/模板/动作计划，不碰磁盘）
-├── selftest.mjs         90 项
-├── bench.mjs            9 条基准
+├── selftest.mjs         99 项
+├── bench.mjs            10 条基准（含证据过期回归）
 └── tasks/               任务台账（**不入库**：含真实需求与失败记录）
 ```
 

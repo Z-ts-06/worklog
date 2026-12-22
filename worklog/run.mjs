@@ -28,7 +28,7 @@ import { readFileSync } from 'node:fs'
 import { triage } from './lib/triage.mjs'
 import { guard, describeGuard } from './lib/guard.mjs'
 import { contractGate, validateContract } from './lib/contract.mjs'
-import { acquireLock, runnableQueue, appendRecord, approvalOf, approve, createTask, currentState, evidenceSummary, grantApproval, kindStats, lastEvidenceStatus, lastJournal, listTasks, pushJournal, readPlan, readState, readTask, recordContract, recordEvidence, recordPlan, recordReport, recordTicket, releaseLock, setState, setMeta, updateIndex, writeState } from './lib/ledger.mjs'
+import { acquireLock, runnableQueue, appendRecord, approvalOf, approve, createTask, currentState, evidenceSummary, grantApproval, kindStats, lastEvidenceStatus, lastJournal, listTasks, pushJournal, readPlan, readState, readTask, recordAcceptance, recordContract, recordEvidence, recordPlan, recordReport, recordTicket, releaseLock, setState, setMeta, updateIndex, writeState } from './lib/ledger.mjs'
 import { chatAny, extractJson, isQuotaError, ANALYST_SYSTEM } from './lib/doubao.mjs'
 import { applyFiles, rollback, runPlan, snapshotPlanFiles, verifySnapshot } from './lib/executor.mjs'
 import { scanPlan } from './lib/policy.mjs'
@@ -41,9 +41,12 @@ import { loadMemory, markUsed, matchExperiences, recordExperience, recordRun, sp
 import { setWorkflow, switchReport } from './lib/switch.mjs'
 import { buildTicket, collectContextFiles } from './lib/ticket.mjs'
 import { proposeFix, validatePatch } from './lib/engineer.mjs'
-import { writeFileSync, readFileSync as readFile, mkdirSync } from 'node:fs'
+import { existsSync, writeFileSync, readFileSync as readFile, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { checkFreshness, fingerprintWorkspace } from './lib/freshness.mjs'
+import { auditRepository } from './lib/audit.mjs'
+import { buildPrDraft, createTaskWorktree, removeTaskWorktree, repoRoot, taskWorkspace, worktreeStatus } from './lib/worktree.mjs'
 
 // worklog 根目录。以前工单路径写死成 join('worklog','tasks',…)，
 // 依赖"调用方的 cwd 就是项目根"——在隔离目录（bench 的 .gold/<case>）里跑 exec 会
@@ -68,6 +71,12 @@ function out(obj, code = 0) {
 
 function fail(message, code = 1) {
   out({ ok: false, error: message }, code)
+}
+
+/** 真实验收完成后，把“通过/失败”与该工作区的内容指纹一起写入机器侧车。 */
+function stampAcceptance(id, cwd, source, ok) {
+  const fp = fingerprintWorkspace(cwd)
+  return recordAcceptance(id, { hash: fp.hash, files: fp.files, source, ok })
 }
 
 /** 拼回 shell 命令时为每个参数补引号，否则 `-- ... "带空格参数"` 会被打散。 */
@@ -213,6 +222,10 @@ function runState(rest) {
   const to = rest[1]
   need(id)
   if (!to) fail('用法：run.mjs state <id> <STATE> [说明]')
+  if (to === 'REVIEWING' || to === 'COMPLETED') {
+    const fresh = checkFreshness(readState(id).lastGood, taskWorkspace(id))
+    if (!fresh.ok) fail(`不许进 ${to}：${fresh.reason}`)
+  }
   // 完成门禁：没有证据、或最后一条证据是 FAIL，一律不许进 COMPLETED
   if (to === 'COMPLETED') {
     const last = lastEvidenceStatus(id)
@@ -250,14 +263,16 @@ function runEvidence(rest) {
   }
   let exitCode = 0
   let output = ''
+  const workDir = taskWorkspace(id)
   try {
-    output = execSync(command, { shell: '/bin/bash', encoding: 'utf8', timeout: 300_000, stdio: ['ignore', 'pipe', 'pipe'] })
+    output = execSync(command, { cwd: workDir, shell: '/bin/bash', encoding: 'utf8', timeout: 300_000, stdio: ['ignore', 'pipe', 'pipe'] })
   } catch (error) {
     exitCode = typeof error.status === 'number' ? error.status : 1
     output = `${error.stdout ?? ''}\n${error.stderr ?? ''}`
   }
   if (exitCode === 127) output += '\n[提示] exit 127 = 命令或路径不存在（不是测试失败，是没找到要跑的程序）'
   recordEvidence(id, { label, cmd: command, exitCode, out: output, ok: exitCode === 0 })
+  stampAcceptance(id, workDir, 'evidence', exitCode === 0)
   out({ ok: exitCode === 0, id, label, cmd: command, exitCode, output: output.slice(-1200) })
 }
 
@@ -330,9 +345,12 @@ function runPlanCmd(rest) {
     }, 1)
   }
   recordPlan(id, steps)
-  const snapshot = snapshotPlanFiles(steps, { cwd: process.cwd() })
+  const snapshot = snapshotPlanFiles(steps, { cwd: taskWorkspace(id) })
   const st0 = readState(id)
   st0.frozen = snapshot
+  // 判据换了或重新冻结：即使文件碰巧没变，也要求按新计划重新出一次通过证据。
+  delete st0.lastGood
+  delete st0.acceptance
   writeState(id, st0)
   setMeta(id, '计划', `${steps.length} 步${Object.keys(snapshot).length ? `（冻结 ${Object.keys(snapshot).length} 个判据文件）` : ''}`)
   let state = currentState(id)
@@ -341,14 +359,15 @@ function runPlanCmd(rest) {
 }
 
 /** 记录一次执行的全部步骤结果到台账。 */
-function recordResults(id, results) {
+function recordResults(id, results, { cwd = process.cwd(), ok = false } = {}) {
   for (const r of results) {
     recordEvidence(id, { label: r.label, cmd: r.cmd, exitCode: r.exitCode, out: r.tail, ok: r.ok })
   }
+  if (results.length > 0) stampAcceptance(id, cwd, 'exec', ok)
 }
 
 /** 生成一轮工单并落盘。返回 {ticketPath, ticketText, round}。 */
-function makeTicket(id, doc, failure, signature, round, sameSignatureTwice, strategy) {
+function makeTicket(id, doc, failure, signature, round, sameSignatureTwice, strategy, cwd = process.cwd()) {
   const plan = readPlan(id) ?? []
   const contract = (() => {
     const body = (doc.sections.合同 ?? []).join('\n')
@@ -374,7 +393,7 @@ function makeTicket(id, doc, failure, signature, round, sameSignatureTwice, stra
     sameSignatureTwice,
     strategy,
     experiences,
-    contextFiles: collectContextFiles({ plan, failure }),
+    contextFiles: collectContextFiles({ plan, failure, cwd }),
   })
   const ticketPath = join(WORKLOG_ROOT, 'tasks', `${id}.ticket-${round}.md`)
   mkdirSync(dirname(ticketPath), { recursive: true })
@@ -396,6 +415,7 @@ async function runExec(rest) {
   const maxRounds = maxFlag >= 0 ? Number(rest[maxFlag + 1]) : 3
   const plan = readPlan(id)
   if (!plan) fail(`任务 ${id} 还没有执行计划，先跑 run.mjs plan ${id} --file plan.json`)
+  const workDir = taskWorkspace(id)
 
   // 命令级闸门复核（防 plan 之后计划被改过）
   const scan = scanPlan(plan)
@@ -423,7 +443,7 @@ async function runExec(rest) {
     }
 
     // 验收脚本冻结校验：判据文件被改过 → 直接判死，不给自动修复机会（那是作弊不是修 bug）
-    const chk = verifySnapshot(readState(id).frozen, { cwd: process.cwd() })
+    const chk = verifySnapshot(readState(id).frozen, { cwd: workDir })
     if (!chk.ok) {
       recordEvidence(id, {
         label: '验收判据完整性',
@@ -435,8 +455,8 @@ async function runExec(rest) {
       setState(id, 'FAILED', '验收判据文件被篡改，停止自动修复')
       return out({ ok: false, id, state: currentState(id), error: '验收判据被篡改（计划里的脚本文件被改过），已停手，需要你确认', changed: chk.changed }, 1)
     }
-    const r = runPlan(plan, { cwd: process.cwd(), budgetMs })
-    recordResults(id, r.results)
+    const r = runPlan(plan, { cwd: workDir, budgetMs })
+    recordResults(id, r.results, { cwd: workDir, ok: r.ok })
     if (r.ok) {
       const s = readState(id)
       markUsed(usedExp, id)
@@ -484,7 +504,7 @@ async function runExec(rest) {
       const j = lastJournal(id)
       let rolledBack = null
       if (j?.applied?.length) {
-        rolledBack = rollback(j.applied, { cwd: process.cwd() })
+        rolledBack = rollback(j.applied, { cwd: workDir })
         appendRecord(id, `自动回滚第 ${j.round} 轮修改：${rolledBack.done.map((d) => `${d.path}(${d.action})`).join(', ') || '无'}`)
       }
       setState(id, 'FAILED', `修复 ${maxRounds} 轮仍未通过${rolledBack ? '，已回滚最后一轮修改' : ''}`)
@@ -512,7 +532,7 @@ async function runExec(rest) {
     }
 
     if (currentState(id) === 'RUNNING') setState(id, 'REPAIRING', `第 ${st.attempts} 轮修复：${r.failed.label}`)
-    const t = makeTicket(id, readTask(id), r.failed, r.signature, st.attempts, sameTwice)
+    const t = makeTicket(id, readTask(id), r.failed, r.signature, st.attempts, sameTwice, '', workDir)
     for (const eid of t.experiences ?? []) if (!usedExp.includes(eid)) usedExp.push(eid)
 
     if (!auto) {
@@ -552,7 +572,7 @@ async function runExec(rest) {
     const callBackend = async (backend) => {
       if (backend.startsWith('codex')) {
         const profile = backend.includes(':') ? backend.split(':')[1] : undefined
-        const c = proposeFixViaCodex(t.ticketText, { cwd: process.cwd(), profile })
+        const c = proposeFixViaCodex(t.ticketText, { cwd: workDir, profile })
         if (c.ok) {
           const p = { note: c.note, files: c.files, elapsedMs: c.elapsedMs, usage: c.tokensUsed ? { total_tokens: c.tokensUsed } : null }
           recordCall({ taskId: id, role: 'engineer-codex', model: c.model, usage: p.usage, think: false, elapsedMs: c.elapsedMs, ok: true })
@@ -603,7 +623,7 @@ async function runExec(rest) {
       if (currentState(id) === 'REPAIRING') setState(id, 'RUNNING', '产出不合规，重新修复')
       continue
     }
-    const applied = applyFiles(patch.files, { cwd: process.cwd(), protectedPaths: Object.keys(readState(id).frozen ?? {}) })
+    const applied = applyFiles(patch.files, { cwd: workDir, protectedPaths: Object.keys(readState(id).frozen ?? {}) })
     recordEvidence(id, {
       label: `第 ${st.attempts} 轮修复应用`,
       cmd: 'applyFiles',
@@ -667,7 +687,7 @@ function runRepair(rest) {
   st.attempts = round
   writeState(id, st)
   setMeta(id, '尝试', `${round} 轮`)
-  const t = makeTicket(id, doc, { label: '见证据最后一条 FAIL', cmd: sigLine ?? '', exitCode: 1, tail: (doc.sections.证据 ?? []).slice(-12).join('\n') }, `manual-${round}`, round, false, '')
+  const t = makeTicket(id, doc, { label: '见证据最后一条 FAIL', cmd: sigLine ?? '', exitCode: 1, tail: (doc.sections.证据 ?? []).slice(-12).join('\n') }, `manual-${round}`, round, false, '', taskWorkspace(id))
   if (currentState(id) === 'RUNNING') setState(id, 'REPAIRING', `第 ${round} 轮手工修复`)
   out({ ok: true, id, state: currentState(id), round, ticket: t.ticketPath, nextAction: `把工单交给工程师，产出补丁后 run.mjs deliver ${id} --json <patch.json>` })
 }
@@ -685,7 +705,7 @@ function runDeliver(rest) {
   }
   const problems = validatePatch(patch)
   if (problems.length > 0) fail(`补丁不合规：${problems.join('；')}`)
-  const applied = applyFiles(patch.files, { cwd: process.cwd(), protectedPaths: Object.keys(readState(id).frozen ?? {}) })
+  const applied = applyFiles(patch.files, { cwd: taskWorkspace(id), protectedPaths: Object.keys(readState(id).frozen ?? {}) })
   recordEvidence(id, {
     label: '工程师产出应用',
     cmd: 'applyFiles',
@@ -706,10 +726,12 @@ function runVerify(rest) {
   const last = lastEvidenceStatus(id)
   if (last === undefined) fail(`任务 ${id} 没有任何验收证据`)
   if (last === 'FAIL') fail(`最后一条证据是 FAIL，不能进验收`)
+  const fresh = checkFreshness(readState(id).lastGood, taskWorkspace(id))
+  if (!fresh.ok) fail(`证据已过期，不能进验收：${fresh.reason}`)
   const s = evidenceSummary(id)
   const state = currentState(id) === 'REPAIRING' ? setState(id, 'RUNNING', '回到执行').to : currentState(id)
   const to = state === 'REVIEWING' ? 'REVIEWING' : setState(id, 'REVIEWING', `证据 ${s.pass} PASS / ${s.fail} FAIL`).to
-  out({ ok: true, id, state: to, evidence: s, nextAction: `run.mjs state ${id} COMPLETED` })
+  out({ ok: true, id, state: to, evidence: s, freshness: fresh, nextAction: `run.mjs state ${id} COMPLETED` })
 }
 
 
@@ -719,7 +741,7 @@ function runRollback(rest) {
   need(id)
   const j = lastJournal(id)
   if (!j) return out({ ok: false, id, error: '该任务没有可回滚的修改记录' }, 1)
-  const r = rollback(j.applied, { cwd: process.cwd() })
+  const r = rollback(j.applied, { cwd: taskWorkspace(id) })
   if (r.done.every((d) => d.action === 'skipped')) {
     return out({ ok: false, id, round: j.round, error: '这一轮没有留下可还原的备份（可能已被回滚或原本就是新建）' }, 1)
   }
@@ -916,6 +938,10 @@ async function runDrain(rest) {
   const maxRounds = mFlag >= 0 ? Number(rest[mFlag + 1]) : 3
   const queue = runnableQueue()
   if (queue.length === 0) return out({ ok: true, drained: 0, note: '没有可执行任务（要有计划、状态 RUNNING/PLANNING/REPAIRING、且没有锁）' })
+  if (parallel > 1) {
+    const missing = queue.filter((task) => !readTask(task.id).meta.工作区 || readTask(task.id).meta.工作区 === 'default').map((task) => task.id)
+    if (missing.length > 0) return out({ ok: false, error: '并行 drain 要求每个任务先创建独立 git worktree，避免共用目录互相覆盖', missing, nextAction: '对每个任务运行 run.mjs worktree create <id>；或显式 --parallel 1 串行执行' }, 1)
+  }
 
   const results = []
   let cursor = 0
@@ -958,6 +984,60 @@ async function runDrain(rest) {
     failed: results.filter((r) => !r.ok).map((r) => r.id),
     results,
   })
+}
+
+/** git worktree 隔离：create / list / status / remove。 */
+function runWorktree(rest) {
+  const action = rest[0]
+  if (action === 'list') {
+    const rows = listTasks().map((t) => ({ id: t.id, state: t.当前, workspace: t.工作区 ?? null, branch: t.分支 ?? null }))
+    return out({ ok: true, repo: repoRoot(process.cwd()), worktrees: rows })
+  }
+  if (action === 'create' || action === 'remove' || action === 'status') {
+    const id = rest[1]
+    if (!id) fail(`用法：run.mjs worktree ${action} <id>`)
+    need(id)
+    try {
+      if (action === 'create') {
+        const b = rest.indexOf('--base')
+        const result = createTaskWorktree(id, { cwd: process.cwd(), base: b >= 0 ? rest[b + 1] : 'HEAD' })
+        return out({ ...result, nextAction: `后续 plan/exec/evidence/verify 自动在任务工作区执行；查看：run.mjs worktree status ${id}` })
+      }
+      if (action === 'remove') return out(removeTaskWorktree(id, { cwd: process.cwd(), force: rest.includes('--force') }))
+      return out({ ok: true, ...worktreeStatus(id, { cwd: process.cwd() }) })
+    } catch (error) {
+      fail(error.message)
+    }
+  }
+  fail('用法：run.mjs worktree create <id> [--base <rev>] | list | status <id> | remove <id> [--force]')
+}
+
+/** 从台账 + git 生成 PR 草稿（只写本地草稿，不 commit/push/合并）。 */
+function runPr(rest) {
+  const id = rest[0]
+  if (!id) fail('用法：run.mjs pr <id> [--base main] [--out path]')
+  need(id)
+  const get = (flag) => { const i = rest.indexOf(flag); return i >= 0 ? rest[i + 1] : undefined }
+  try {
+    const base = get('--base') ?? 'main'
+    const outFile = get('--out')
+    out(buildPrDraft(id, { cwd: process.cwd(), base, outFile }))
+  } catch (error) {
+    fail(`PR 草稿生成失败：${error.message}`)
+  }
+}
+
+/** 公开推送前只读审计：扫描 git 已跟踪文件，命中即非零退出。 */
+function runAudit() {
+  let allow = []
+  const allowFile = join(WORKLOG_ROOT, 'audit-allowlist.json')
+  try {
+    if (existsSync(allowFile)) allow = JSON.parse(readFileSync(allowFile, 'utf8')).allow ?? []
+  } catch (error) {
+    return out({ ok: false, error: `审计白名单解析失败：${error.message}` }, 1)
+  }
+  const result = auditRepository(process.cwd(), { allow })
+  out(result, result.ok ? 0 : 1)
 }
 
 async function main() {
@@ -1014,6 +1094,12 @@ async function main() {
       return runQueue()
     case 'drain':
       return runDrain(argv.slice(1))
+    case 'worktree':
+      return runWorktree(argv.slice(1))
+    case 'pr':
+      return runPr(argv.slice(1))
+    case 'audit':
+      return runAudit()
     case 'pending':
       return runPending()
     case 'list':
@@ -1060,7 +1146,7 @@ async function main() {
       return out({
         ok: false,
         error: '未知子命令',
-        usage: ['new "<需求>"', 'contract <id>', 'approve <id>', 'state <id> <STATE>', 'evidence <id> <标签> -- <命令>', 'report <id> --text/--file/stdin', 'plan <id> --file plan.json', 'exec <id> [--auto-repair] [--max 3]', 'repair <id>', 'deliver <id> --json patch.json', 'verify <id>', 'rollback <id>', 'resume <id>', 'status <id>', 'pending', 'recall <关键词>', 'learn <id>', 'stats', 'bench [b1|b2|b3] [--save-baseline]', 'cost [id]', 'board', 'queue', 'drain [--parallel 2]', 'list', 'show <id>'],
+        usage: ['new "<需求>"', 'contract <id>', 'approve <id>', 'state <id> <STATE>', 'evidence <id> <标签> -- <命令>', 'report <id> --text/--file/stdin', 'plan <id> --file plan.json', 'exec <id> [--auto-repair] [--max 3]', 'repair <id>', 'deliver <id> --json patch.json', 'verify <id>', 'rollback <id>', 'resume <id>', 'status <id>', 'pending', 'recall <关键词>', 'learn <id>', 'stats', 'bench [b1|b2|b3] [--save-baseline]', 'cost [id]', 'board', 'queue', 'drain [--parallel 2]', 'worktree create|list|status|remove', 'pr <id> [--base main]', 'audit', 'list', 'show <id>'],
       }, 2)
   }
 }

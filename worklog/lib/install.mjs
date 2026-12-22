@@ -1,5 +1,5 @@
 /**
- * 一键安装的内核（阶段 9 / v1.3.0）。
+ * 一键安装的内核（阶段 9 / v1.4.0）。
  *
  * 为什么要有它：文档里 written 的最高优先缺口是「买家得手动 4 步」。
  * 但安装本身又是一个"会写文件"的动作——所以这里刻意拆成两层：
@@ -15,7 +15,7 @@ export const NODE_MIN_MAJOR = 22
 
 /** 核心文件清单：缺任何一个都不算装好。[相对路径, 干什么用的] */
 export const REQUIRED_FILES = [
-  ['worklog/run.mjs', '唯一入口（28 个子命令）'],
+  ['worklog/run.mjs', '唯一入口（子命令见 help）'],
   ['worklog/lib/ledger.mjs', '台账：任务状态机与证据'],
   ['worklog/lib/executor.mjs', '执行器：跑计划、冻结判据'],
   ['worklog/lib/triage.mjs', '分流：direct / lite / full'],
@@ -38,6 +38,10 @@ export const GITIGNORE_GROUPS = [
   {
     comment: '# worklog：基准尺的隔离运行目录，每跑一次都变',
     rules: ['worklog/bench/.run/', 'worklog/bench/last-*.json'],
+  },
+  {
+    comment: '# worklog：每个任务的 Git worktree 隔离目录（分支与提交仍由 Git 管理）',
+    rules: ['.worktrees/'],
   },
 ]
 

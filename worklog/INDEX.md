@@ -1,6 +1,6 @@
 # 任务总览
 
-更新时间：2026-12-07 13:24:54　共 49 条
+更新时间：2026-12-22 08:08:19　共 51 条
 
 | 任务号 | 状态 | 类型 | 优先级 | 领域 | 模式 | 风险 | 需求 |
 |---|---|---|---|---|---|---|---|
@@ -53,3 +53,5 @@
 | T-20261201-205757-e3g | COMPLETED | real | P2 | web | direct | low | 给奶茶咖啡工具补真浏览器冒烟测试并修掉图表零值不可见的观感问题 --p1 |
 | T-20261204-002706-dsd | COMPLETED | real | P1 | 通用 | full | low | codex:oai 会员后端打通：修 worklog/lib/codex.mjs |
 | T-20261207-132043-au6 | COMPLETED | real | P1 | code | lite | low | worklog v1.3.0 改良迭代：新增一键安装脚本 worklog/ins |
+| T-20261222-075845-1ky | COMPLETED | real | P0 | 通用 | direct | high | 升级 worklog v1.4.0：按任务 git worktree 隔离、证据 |
+| T-20261222-080817-9vi | PLANNING | real | P0 | 通用 | lite | high | 发布 worklog v1.4.0：审计并提交推送 main，创建 v1.4.0 |

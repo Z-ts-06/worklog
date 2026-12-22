@@ -67,7 +67,7 @@ export function parseTask(text) {
 }
 
 function serialize(id, meta, sections) {
-  const order = ['需求', '模式', '领域', '类型', '风险', '优先级', '创建', '当前', '确认', '归因', '尝试', '计划', '分流依据']
+  const order = ['需求', '模式', '领域', '类型', '风险', '优先级', '创建', '当前', '确认', '归因', '尝试', '计划', '工作区', '分支', '分流依据']
   const out = [`# ${id}`, '']
   for (const key of order) if (meta[key] !== undefined) out.push(`${key}: ${meta[key]}`)
   for (const [name, body] of Object.entries(sections)) {
@@ -299,6 +299,26 @@ export function setMeta(id, key, value) {
   const doc = readTask(id)
   doc.meta[key] = value
   writeTask(id, doc)
+}
+
+export function clearMeta(id, key) {
+  const doc = readTask(id)
+  delete doc.meta[key]
+  writeTask(id, doc)
+}
+
+/**
+ * 记录最近一次“实际验收”（exec 或 evidence）绑定到的工作区指纹。
+ * 控制面动作（应用补丁、回滚）不改 lastGood：回滚恰好还原到同一内容时，原证据仍有效。
+ */
+export function recordAcceptance(id, { hash, files = 0, source = 'evidence', ok = false }) {
+  const st = readState(id)
+  const receipt = { hash, files, at: now(), source, ok: Boolean(ok) }
+  st.acceptance = receipt
+  if (ok) st.lastGood = receipt
+  else delete st.lastGood
+  writeState(id, st)
+  return receipt
 }
 
 /** 记录执行计划。 */

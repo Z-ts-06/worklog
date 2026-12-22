@@ -1,0 +1,58 @@
+{
+  "id": "10-stale-evidence",
+  "name": "证据新鲜度：代码改动后旧 PASS 失效，重跑后才能验收",
+  "requirement": "写个工具验证代码改动后旧证据会过期且必须重跑验收",
+  "files": {
+    "app/value.mjs": "export const v = 1\n",
+    "app/check.mjs": "import { v } from './value.mjs'\nprocess.exit(v === 1 ? 0 : 1)\n"
+  },
+  "plan": [
+    {
+      "label": "检查 v 等于 1",
+      "cmd": "node app/check.mjs"
+    }
+  ],
+  "after": [
+    {
+      "files": {
+        "app/value.mjs": "export const v = 2\n"
+      },
+      "args": [
+        "state",
+        "{id}",
+        "REVIEWING",
+        "不改代码旧证据直接验收，应被 freshness 拦截"
+      ]
+    },
+    {
+      "args": [
+        "evidence",
+        "{id}",
+        "改后重跑新断言",
+        "--",
+        "node",
+        "-e",
+        "import('./app/value.mjs').then(function(m){process.exit(m.v===2?0:1)})"
+      ]
+    },
+    {
+      "args": [
+        "verify",
+        "{id}"
+      ]
+    }
+  ],
+  "expect": {
+    "state": "REVIEWING",
+    "lastEvidence": "pass",
+    "evidencePassMin": 2,
+    "rejected": {
+      "0": true,
+      "1": false,
+      "2": false
+    },
+    "afterError": {
+      "0": "证据已过期"
+    }
+  }
+}

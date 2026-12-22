@@ -26,6 +26,8 @@ import { clearCooldown, cooldownLeft, markArkQuota, markCooldown, substituteBack
 import { createTask, runnableQueue, listTasks, readTask, evidenceSummary } from './lib/ledger.mjs'
 import { setWorkflow, workflowStatus } from './lib/switch.mjs'
 import { GITIGNORE_LINES, REQUIRED_FILES, assess, checkFiles, checkNode, checkPackageJson, planInstall } from './lib/install.mjs'
+import { auditRepository } from './lib/audit.mjs'
+import { checkFreshness, fingerprintWorkspace } from './lib/freshness.mjs'
 
 let pass = 0
 let fail = 0
@@ -543,7 +545,7 @@ check('开关：重复 off / on 不报错、不改变结果', () => {
     : JSON.stringify({ a: a.changed, b: b.changed, c: c.changed, d: d.changed })
 })
 
-console.log('\n[15] 一键安装（v1.3.0）')
+console.log('\n[15] 一键安装（v1.4.0）')
 check('Node 版本闸门：20 不满足、22 满足', () => {
   const low = checkNode('20.11.0')
   const high = checkNode('22.0.0')
@@ -596,6 +598,117 @@ check('package.json：零依赖、engines≥22、版本与 pack.mjs 一致', () 
   const r = checkPackageJson(pkg, { packVersion: m ? m[1] : null })
   return r.ok ? true : r.problems.join('；')
 })
+
+console.log('\n[16] v1.4.0：worktree 隔离 / 证据新鲜度 / PR 草稿 / 推送前审计')
+const gitTmp = mkdtempSync(join(tmpdir(), 'wl-git-'))
+const gitExe = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+const cliOutcome = (cwd, args, worklogDir) => {
+  try {
+    const stdout = execFileSync(process.execPath, [PROJECT_ROOT + '/worklog/run.mjs', ...args], { cwd, encoding: 'utf8', env: { ...process.env, WORKLOG_DIR: worklogDir } })
+    return { code: 0, stdout, stderr: '' }
+  } catch (error) {
+    return { code: error.status ?? 1, stdout: String(error.stdout ?? ''), stderr: String(error.stderr ?? '') }
+  }
+}
+mkdirSync(join(gitTmp, 'app'), { recursive: true })
+writeFileSync(join(gitTmp, 'app/value.mjs'), 'export const v = 1\n')
+writeFileSync(join(gitTmp, 'app/check.mjs'), "import { v } from './value.mjs'\nprocess.exit(v === 1 ? 0 : 1)\n")
+writeFileSync(join(gitTmp, 'app/write.mjs'), "import { writeFileSync } from 'node:fs'\nwriteFileSync('generated.txt', 'worktree-only\\n')\n")
+gitExe(gitTmp, ['init', '-q', '-b', 'main'])
+gitExe(gitTmp, ['config', 'user.email', 'selftest@example.invalid'])
+gitExe(gitTmp, ['config', 'user.name', 'worklog selftest'])
+gitExe(gitTmp, ['add', '-A'])
+gitExe(gitTmp, ['commit', '-qm', 'fixture base'])
+const gitLedger = join(gitTmp, '.ledger')
+const made = JSON.parse(cliOutcome(gitTmp, ['new', '算一下 9 乘 9'], gitLedger).stdout)
+let wtId = made.id
+let wtPath = null
+
+check('worktree create：独立分支 + 独立目录，台账记录工作区', () => {
+  const r = JSON.parse(cliOutcome(gitTmp, ['worktree', 'create', wtId], gitLedger).stdout)
+  wtPath = r.path
+  const branches = gitExe(gitTmp, ['branch', '--list', r.branch]).trim()
+  return r.ok && r.existed === false && r.branch === `worklog/${wtId}` && existsSync(wtPath) && branches.includes(r.branch) ? true : JSON.stringify(r)
+})
+check('worktree create 幂等：重复调用不建第二个分支/目录', () => {
+  const r = JSON.parse(cliOutcome(gitTmp, ['worktree', 'create', wtId], gitLedger).stdout)
+  const list = gitExe(gitTmp, ['worktree', 'list', '--porcelain']).split('\n').filter((l) => l.startsWith('worktree '))
+  return r.ok && r.existed === true && r.path === wtPath && list.length === 2 ? true : JSON.stringify({ r, count: list.length })
+})
+check('plan / exec 真在 worktree 跑：main 工作区不产生文件，证据通过', () => {
+  writeFileSync(join(gitTmp, 'plan.json'), JSON.stringify([{ label: '验证 v1', cmd: 'node app/check.mjs' }, { label: '写工作区标记', cmd: 'node app/write.mjs' }]))
+  const planned = JSON.parse(cliOutcome(gitTmp, ['plan', wtId, '--file', 'plan.json'], gitLedger).stdout)
+  const executed = JSON.parse(cliOutcome(gitTmp, ['exec', wtId], gitLedger).stdout)
+  return planned.ok && executed.ok && executed.passed === 2 && existsSync(join(wtPath, 'generated.txt')) && !existsSync(join(gitTmp, 'generated.txt')) ? true : JSON.stringify({ planned, executed })
+})
+check('工作区改动后旧 PASS 被拒；在新工作区重跑后才能 verify', () => {
+  writeFileSync(join(wtPath, 'app/value.mjs'), 'export const v = 2\n')
+  const stale = cliOutcome(gitTmp, ['state', wtId, 'REVIEWING', '旧证据试探'], gitLedger)
+  const blocked = stale.code === 1 && stale.stdout.includes('证据已过期')
+  writeFileSync(join(wtPath, 'app/check2.mjs'), "import { v } from './value.mjs'\nprocess.exit(v === 2 ? 0 : 1)\n")
+  const ev = cliOutcome(gitTmp, ['evidence', wtId, '改后重跑', '--', 'node', 'app/check2.mjs'], gitLedger)
+  const verified = JSON.parse(cliOutcome(gitTmp, ['verify', wtId], gitLedger).stdout)
+  return blocked && ev.code === 0 && verified.ok && verified.state === 'REVIEWING' ? true : JSON.stringify({ stale, ev: ev.code, verified })
+})
+check('pr 生成可审查草稿（What/Why/How tested/Risks），不自动提交或推送', () => {
+  const before = gitExe(gitTmp, ['rev-list', '--count', `HEAD`]).trim()
+  writeFileSync(join(wtPath, 'app/value.mjs'), 'export const v = 3\n')
+  const r = JSON.parse(cliOutcome(gitTmp, ['pr', wtId, '--base', 'main'], gitLedger).stdout)
+  const draft = existsSync(r.path) ? readFileSync(r.path, 'utf8') : ''
+  const unchanged = gitExe(gitTmp, ['rev-list', '--count', 'HEAD']).trim() === before && gitExe(gitTmp, ['branch', '--show-current']).trim() === 'main'
+  const sections = ['## What', '## Why', '## How tested', '## Risks / Notes'].every((x) => draft.includes(x))
+  return r.ok && sections && draft.includes('app/value.mjs') && draft.includes('generated.txt') && draft.includes('旧版本') && unchanged ? true : JSON.stringify({ r, sections, unchanged })
+})
+check('worktree remove：有未提交文件先拒绝；--force 才移除且保留分支', () => {
+  const refused = cliOutcome(gitTmp, ['worktree', 'remove', wtId], gitLedger)
+  const forced = JSON.parse(cliOutcome(gitTmp, ['worktree', 'remove', wtId, '--force'], gitLedger).stdout)
+  const branch = gitExe(gitTmp, ['branch', '--list', `worklog/${wtId}`]).trim()
+  return refused.code === 1 && forced.ok && forced.removed && !existsSync(wtPath) && branch.includes(`worklog/${wtId}`) ? true : JSON.stringify({ refused: refused.code, forced, branch })
+})
+check('内容指纹：代码改动变 hash，写台账/经验库/日志不使证据变旧', () => {
+  const fpDir = mkdtempSync(join(tmpdir(), 'wl-fp-'))
+  mkdirSync(join(fpDir, 'app'), { recursive: true })
+  writeFileSync(join(fpDir, 'app/a.mjs'), 'export const a = 1\n')
+  const a = fingerprintWorkspace(fpDir)
+  mkdirSync(join(fpDir, '.ledger/tasks'), { recursive: true })
+  writeFileSync(join(fpDir, '.ledger/tasks/T-demo.md'), 'state changed\n')
+  mkdirSync(join(fpDir, 'worklog'), { recursive: true })
+  writeFileSync(join(fpDir, 'worklog/memory.json'), '{"entries":[],"runs":[]}\n')
+  writeFileSync(join(fpDir, 'worklog/MEMORY.md'), '# 自动生成的经验库\n')
+  const b = checkFreshness({ hash: a.hash, at: a.at, source: 'evidence' }, fpDir)
+  writeFileSync(join(fpDir, 'app/a.mjs'), 'export const a = 2\n')
+  const c = checkFreshness({ hash: a.hash, at: a.at, source: 'evidence' }, fpDir)
+  rmSync(fpDir, { recursive: true, force: true })
+  return a.hash !== c.current && b.ok && b.stale === false && c.ok === false && c.stale === true ? true : JSON.stringify({ b, c })
+})
+check('audit：干净仓库通过；假密钥/台账/截图被报出且不回显密钥原文；白名单仅按 path+type 放行', () => {
+  const au = mkdtempSync(join(tmpdir(), 'wl-audit-'))
+  gitExe(au, ['init', '-q', '-b', 'main'])
+  gitExe(au, ['config', 'user.email', 'selftest@example.invalid'])
+  gitExe(au, ['config', 'user.name', 'worklog selftest'])
+  writeFileSync(join(au, 'clean.txt'), 'hello\n')
+  gitExe(au, ['add', '-A'])
+  gitExe(au, ['commit', '-qm', 'clean'])
+  const clean = auditRepository(au)
+  const fake = ['sk', 'THISISNOTAREALKEY0123456789ABCDEF'].join('-')
+  mkdirSync(join(au, 'worklog/tasks'), { recursive: true })
+  mkdirSync(join(au, 'docs'), { recursive: true })
+  writeFileSync(join(au, 'settings.txt'), `TOKEN_EXAMPLE=${fake}\n`)
+  writeFileSync(join(au, 'worklog/tasks/T-20261222-demo.md'), 'private ledger\n')
+  writeFileSync(join(au, 'docs/shot.png'), 'not-really-png\n')
+  gitExe(au, ['add', '-A'])
+  gitExe(au, ['commit', '-qm', 'bad fixtures'])
+  const dirty = auditRepository(au)
+  const types = new Set(dirty.findings.map((f) => f.type))
+  const noLeak = !JSON.stringify(dirty).includes(fake)
+  const allowed = auditRepository(au, { allow: [{ path: 'docs/shot.png', type: 'screenshot' }] })
+  rmSync(au, { recursive: true, force: true })
+  return clean.ok && !dirty.ok && types.has('secret-content') && types.has('private-ledger') && types.has('screenshot') && noLeak && allowed.suppressed === 1 && allowed.counts.screenshot === undefined && !allowed.ok
+    ? true
+    : JSON.stringify({ clean, dirty, allowed, noLeak })
+})
+check('安装模板补上 .worktrees/ 忽略规则（隔离目录不入库）', () => GITIGNORE_LINES.includes('.worktrees/') ? true : JSON.stringify(GITIGNORE_LINES))
+rmSync(gitTmp, { recursive: true, force: true })
 
 rmSync(tmp, { recursive: true, force: true })
 console.log(`\n

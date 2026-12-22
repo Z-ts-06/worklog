@@ -1,6 +1,10 @@
-# worklog —— DSH 多 Agent 协作内核（阶段 0–6）
+# worklog —— DSH 多 Agent 协作内核（v1.4.0）
 
 零依赖、全 Node、不引 FastAPI/不建数据库。每条任务一个 Markdown 台账，状态机强校验，高危先拦，合同不过不执行。
+
+> **当前实测（2026-12-22）**：自测 **99/99**，基准 **10/10**。下方「四、实测数据（2026-11-30）」是阶段 0 的历史快照，不是今天的数字。
+>
+> **v1.4.0 新增**：`worktree` 独立分支/目录隔离；内容指纹让代码改动后的旧证据自动失效；`pr` 生成带验证记录的审查草稿（不提交、不推送）；`audit` 在推送前查凭证/台账/截图；`drain --parallel >1` 强制每任务独立 worktree。
 
 ## 零、装（一条命令）
 
@@ -31,7 +35,10 @@ node worklog/install.mjs --check  # 只看要做什么，不改任何文件
 | `lib/doubao.mjs` | 豆包（火山方舟 Ark）客户端 + 中文需求分析师提示词 |
 | `install.mjs` | **一键安装**：体检 → 建目录 → 写模板 → 补 .gitignore → 跑自测 → 报结论（幂等；`--check` 只看不做） |
 | `lib/install.mjs` | 安装的纯逻辑：体检项、`.gitignore` 规则块、`AGENTS.md`/`package.json` 模板、动作计划（不碰磁盘，可被自测直接测） |
-| `selftest.mjs` | 90 项自测，秒级，不联网 |
+| `lib/freshness.mjs` | 工作区内容指纹；排除台账/日志/运行目录，改代码才使旧证据过期 |
+| `lib/worktree.mjs` | 每任务独立 worktree；脏工作区拒绝移除；生成 PR 草稿；不自动提交/推送 |
+| `lib/audit.mjs` | Git 跟踪文件推送前审计；密钥命中不回显原文；精确路径+类型白名单 |
+| `selftest.mjs` | 99 项自测，秒级，不联网 |
 | `seed-experiences.mjs` | 把前三阶段真踩过的 4 个坑灌进经验库（带任务号证据） |
 | `tasks/` `INDEX.md` | 台账与总览 |
 
@@ -57,6 +64,13 @@ node worklog/run.mjs cost [任务号]              # 成本：总 token / 按角
 node worklog/run.mjs queue                    # 可执行队列（P0→P2，有计划且无锁）
 node worklog/run.mjs drain --parallel 2       # 批量并发执行（每个任务独立子进程，任务锁保护）
 node worklog/run.mjs board                    # 生成 worklog/board.html 中文看板
+node worklog/run.mjs worktree create <任务号> [--base main]  # 建 .worktrees/<id> + worklog/<id> 分支
+node worklog/run.mjs worktree list|status <任务号>
+node worklog/run.mjs worktree remove <任务号> [--force]       # 有未提交改动先拒绝；保留分支
+node worklog/run.mjs plan <任务号> --file plan.json            # 更新计划会清空旧通过回执
+node worklog/run.mjs evidence <任务号> "改后重验" -- node app/check.mjs  # 在任务工作区运行并记录指纹
+node worklog/run.mjs pr <任务号> [--base main] [--out 路径]    # 写 tasks/<id>.PR.md
+node worklog/run.mjs audit                                   # 查已跟踪的凭证/备份/台账/截图
 node worklog/run.mjs list | show <任务号>
 ```
 
@@ -69,6 +83,9 @@ node worklog/run.mjs list | show <任务号>
 5. **没有证据不许完成**：进 `COMPLETED` 前要求存在证据且最后一条为 PASS。
 6. **命令级闸门**：计划里每条命令先分级；`sudo`/`rm -rf /`/`curl|sh` 等 8 类硬拒，删除/外发/密钥/花钱等 9 类必须 `approve`，审批按任务隔离不继承。
 7. **有歧义不许开工**：合同里 ambiguities 非空 → 停 `WAITING_APPROVAL`，把问题原样抛给用户。
+8. **证据会过期**：最后通过的证据绑定工作区内容指纹；之后源码变动、重新 plan、或最后一次证据不是 PASS，都不能验收。写台账/日志/`costs.jsonl` 不改变指纹。
+9. **并行先隔离**：`drain --parallel` 大于 1 时，每个任务必先有独立 worktree；未隔离的任务直接拒绝排队。
+10. **对外动作仍由人做**：`pr` 只写草稿，`worktree remove` 只移工作区并保留分支；提交、推送、合并、删分支不自动执行。`audit` 是本地启发式体检，不等于完整安全认证。
 
 ## 四、实测数据（2026-11-30，真实执行）
 
